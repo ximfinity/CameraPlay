@@ -62,7 +62,7 @@ class PlaytestTest {
     }
 
     @Test fun swingingAtTheWrongHeightMissesOnAllStar() {
-        val (_, game) = playGame(Difficulty.ALL_STAR) { bot.handHeight = 0.85f }
+        val (_, game) = playGame(Difficulty.ALL_STAR) { bot.handHeight = 0.85f; bot.disciplined = true }
         report("All-Star swinging high", game)
         assertEquals(0, game.hits)
     }
