@@ -157,6 +157,12 @@
                 android:text="@string/show_skeleton" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/cameraWindowSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/camera_window" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/mirrorSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

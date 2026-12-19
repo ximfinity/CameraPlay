@@ -112,6 +112,8 @@ object GLES30 {
     @Suppress("UNUSED_PARAMETER")
     fun glTexImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, border: Int, format: Int, type: Int, data: Nothing?) =
         backend.texImage2D(target, level, internalFormat, w, h, format, type)
+    /** Uploads tightly packed RGBA8 pixels ([w] x [h], rows top to bottom) into the bound TEXTURE_2D. */
+    fun glTexImage2DRgba(w: Int, h: Int, data: ByteArray) = backend.texImage2DRgba(w, h, data)
     fun glGenFramebuffers(n: Int, out: IntArray, offset: Int) { for (i in 0 until n) out[offset + i] = backend.createFramebuffer() }
     fun glDeleteFramebuffers(n: Int, ids: IntArray, offset: Int) { for (i in 0 until n) backend.deleteFramebuffer(ids[offset + i]) }
     fun glBindFramebuffer(target: Int, fbo: Int) = backend.bindFramebuffer(target, fbo)
@@ -173,6 +175,7 @@ interface GlBackend {
     fun activeTexture(unit: Int)
     fun texParameteri(target: Int, pname: Int, value: Int)
     fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int)
+    fun texImage2DRgba(w: Int, h: Int, data: ByteArray)
     fun createFramebuffer(): Int
     fun deleteFramebuffer(fbo: Int)
     fun bindFramebuffer(target: Int, fbo: Int)

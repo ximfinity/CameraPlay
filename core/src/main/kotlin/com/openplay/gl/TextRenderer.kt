@@ -39,6 +39,9 @@ class TextRenderer {
         return e
     }
 
+    /** Width in world units that [text] takes up when drawn with cap height [height]. */
+    fun width(text: String, height: Float): Float = if (text.isEmpty()) 0f else entry(text).aspect * height * 1.3f
+
     /** Draws [text] centred at world ([x], [y]) with cap height [height]. Caller enables blending. */
     fun draw(text: String, x: Float, y: Float, height: Float, aspect: Float, r: Float, g: Float, b: Float, a: Float = 1f) {
         if (text.isEmpty()) return

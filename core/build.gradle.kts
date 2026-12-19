@@ -19,5 +19,7 @@ dependencies {
 
 // Render test frames: ./gradlew :core:test -Drender.out=/abs/dir writes GL command logs there.
 tasks.withType<Test>().configureEach {
+    // Tests compile and record the app's shaders, so they rerun when a shader changes.
+    inputs.dir(rootProject.file("app/src/main/assets/shaders"))
     System.getProperty("render.out")?.let { systemProperty("render.out", it) }
 }

@@ -1,7 +1,10 @@
 package com.openplay.engine
 
 import com.openplay.pose.BodyMapper
+import com.openplay.pose.BodyPose
+import com.openplay.pose.CameraImage
 import com.openplay.pose.HandSample
+import com.openplay.pose.PoseCoach
 import com.openplay.pose.SwingDetector
 
 /**
@@ -54,4 +57,16 @@ class PlayerInput {
         internal set
 
     val hasBody get() = body.hasBody && secondsSincePose < 0.5f
+
+    /** The latest raw camera pose (image coordinates), for the camera window's skeleton. */
+    var pose: BodyPose? = null
+        internal set
+    /** Where to stand: too close, too far, off to the side, or all good. */
+    val coach = PoseCoach()
+    /** The latest small camera picture, if the platform provides one. */
+    var cameraImage: CameraImage? = null
+        internal set
+    /** True once any camera pose or picture has arrived (the camera is working). */
+    var cameraActive = false
+        internal set
 }

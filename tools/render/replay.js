@@ -84,6 +84,15 @@ fs.mkdirSync(outDir, { recursive: true });
           case 'activeTexture': gl.activeTexture(a[0]); break;
           case 'texParameteri': gl.texParameteri(a[0], a[1], a[2]); break;
           case 'texImage2D': gl.texImage2D(a[0], a[1], a[2], a[3], a[4], 0, a[5], a[6], null); break;
+          case 'texImage2DRgba': {
+            const bin = atob(a[2]);
+            const px = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a[0], a[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            break;
+          }
           case 'createFramebuffer': obj.set(a[0], gl.createFramebuffer()); break;
           case 'deleteFramebuffer': gl.deleteFramebuffer(obj.get(a[0])); break;
           case 'bindFramebuffer': gl.bindFramebuffer(a[0], T(a[1])); break;

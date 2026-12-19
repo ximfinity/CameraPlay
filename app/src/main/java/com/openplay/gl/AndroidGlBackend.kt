@@ -83,6 +83,15 @@ object AndroidGlBackend : GlBackend {
     override fun texParameteri(target: Int, pname: Int, value: Int) = ES.glTexParameteri(target, pname, value)
     override fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int) =
         ES.glTexImage2D(target, level, internalFormat, w, h, 0, format, type, null)
+    private var pixels: ByteBuffer = ByteBuffer.allocateDirect(4)
+    override fun texImage2DRgba(w: Int, h: Int, data: ByteArray) {
+        if (pixels.capacity() < data.size) pixels = ByteBuffer.allocateDirect(data.size).order(ByteOrder.nativeOrder())
+        pixels.clear()
+        pixels.put(data, 0, w * h * 4)
+        pixels.flip()
+        ES.glPixelStorei(ES.GL_UNPACK_ALIGNMENT, 1)
+        ES.glTexImage2D(ES.GL_TEXTURE_2D, 0, ES.GL_RGBA, w, h, 0, ES.GL_RGBA, ES.GL_UNSIGNED_BYTE, pixels)
+    }
     override fun createFramebuffer() = gen { ES.glGenFramebuffers(1, it, 0) }
     override fun deleteFramebuffer(fbo: Int) { one[0] = fbo; ES.glDeleteFramebuffers(1, one, 0) }
     override fun bindFramebuffer(target: Int, fbo: Int) = ES.glBindFramebuffer(target, fbo)

@@ -3,6 +3,8 @@ package com.openplay.testing
 import com.openplay.engine.GameEngine
 import com.openplay.games.baseball.BaseballGame
 import com.openplay.pose.BodyPose
+import com.openplay.pose.CameraImage
+import com.openplay.pose.CameraImageSource
 import com.openplay.pose.Joint
 import com.openplay.pose.PoseSource
 import kotlin.math.cos
@@ -25,7 +27,55 @@ class BatterBot(
     /** Right-handed batters swing right to left in the mirrored view. */
     var rightHanded: Boolean = true,
     var raiseHandsToStart: Boolean = true,
-) : PoseSource {
+) : PoseSource, CameraImageSource {
+
+    /** >1 = standing closer to the camera (bigger in the picture), <1 = farther away. */
+    var standScale = 1f
+    /** Sideways offset in the picture (image widths). */
+    var standOffsetX = 0f
+    private var image: CameraImage? = null
+    private var imageFor: BodyPose? = null
+
+    /** A drawn stand-in for the camera picture: a room with the bot's silhouette in it. */
+    override fun latest(): CameraImage? {
+        val pose = latest ?: return image
+        if (pose === imageFor) return image
+        imageFor = pose
+        val w = 192
+        val h = 144
+        val px = ByteArray(w * h * 4)
+        val bones = listOf(
+            Joint.LEFT_SHOULDER to Joint.LEFT_HIP, Joint.RIGHT_SHOULDER to Joint.RIGHT_HIP,
+            Joint.LEFT_SHOULDER to Joint.RIGHT_SHOULDER, Joint.LEFT_HIP to Joint.RIGHT_HIP,
+            Joint.LEFT_SHOULDER to Joint.LEFT_WRIST, Joint.RIGHT_SHOULDER to Joint.RIGHT_WRIST,
+            Joint.LEFT_HIP to Joint.LEFT_ANKLE, Joint.RIGHT_HIP to Joint.RIGHT_ANKLE,
+        )
+        for (y in 0 until h) for (x in 0 until w) {
+            val u = (x + 0.5f) / w
+            val v = 1f - (y + 0.5f) / h
+            var r: Float; var g: Float; var b: Float
+            if (v > 0.3f) { r = 0.78f; g = 0.74f; b = 0.66f } else { r = 0.55f; g = 0.42f; b = 0.3f }
+            if (u in 0.08f..0.22f && v in 0.45f..0.85f) { r = 0.5f; g = 0.65f; b = 0.85f } // a window
+            var d = Float.MAX_VALUE
+            for ((a, c) in bones) if (pose.visible(a) && pose.visible(c)) {
+                d = minOf(d, seg(u * pose.imageAspect, v, pose.x(a) * pose.imageAspect, pose.y(a), pose.x(c) * pose.imageAspect, pose.y(c)))
+            }
+            if (pose.visible(Joint.NOSE)) d = minOf(d, kotlin.math.hypot(u * pose.imageAspect - pose.x(Joint.NOSE) * pose.imageAspect, v - pose.y(Joint.NOSE)) - 0.02f)
+            if (d < 0.035f * standScale) { r = 0.2f; g = 0.35f; b = 0.75f }
+            val o = (y * w + x) * 4
+            px[o] = (r * 255).toInt().toByte(); px[o + 1] = (g * 255).toInt().toByte(); px[o + 2] = (b * 255).toInt().toByte(); px[o + 3] = -1
+        }
+        image = CameraImage(w, h, px, pose.timestampNanos)
+        return image
+    }
+
+    private fun seg(px: Float, py: Float, x0: Float, y0: Float, x1: Float, y1: Float): Float {
+        val vx = x1 - x0; val vy = y1 - y0
+        val l2 = vx * vx + vy * vy
+        val t = if (l2 < 1e-9f) 0f else (((px - x0) * vx + (py - y0) * vy) / l2).coerceIn(0f, 1f)
+        return kotlin.math.hypot(px - (x0 + vx * t), py - (y0 + vy * t))
+    }
+
 
     private var lastPoseAt = 0L
     private var latest: BodyPose? = null
@@ -77,7 +127,7 @@ class BatterBot(
                 p[Joint.RIGHT_WRIST] = cx + 0.1f to 0.86f
                 p[Joint.LEFT_ELBOW] = cx - 0.1f to 0.74f
                 p[Joint.RIGHT_ELBOW] = cx + 0.1f to 0.74f
-                return BodyPose.of(p, 4f / 3f, t)
+                return place(p, t)
             }
             s in 0f..1f -> {
                 // Hands sweep across the body on a shallow arc; the forearms lead them.
@@ -99,7 +149,15 @@ class BatterBot(
         p[Joint.RIGHT_WRIST] = hands.first + 0.01f to hands.second
         p[Joint.LEFT_ELBOW] = elbows.first - 0.02f to elbows.second
         p[Joint.RIGHT_ELBOW] = elbows.first + 0.02f to elbows.second
-        return BodyPose.of(p, 4f / 3f, t)
+        return place(p, t)
+    }
+
+    /** Moves the body for [standScale] (about the hips) and [standOffsetX]. */
+    private fun place(p: Map<Joint, Pair<Float, Float>>, t: Long): BodyPose {
+        val moved = p.mapValues { (_, xy) ->
+            (0.5f + (xy.first - 0.5f) * standScale + standOffsetX) to (0.35f + (xy.second - 0.35f) * standScale)
+        }.filterValues { it.first in 0f..1f && it.second in 0f..1f }
+        return BodyPose.of(moved, 4f / 3f, t)
     }
 
     companion object {

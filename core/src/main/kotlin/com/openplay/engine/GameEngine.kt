@@ -7,6 +7,7 @@ import com.openplay.gl.GLES30
 import com.openplay.gl.GlResources
 import com.openplay.gl.ShaderSource
 import com.openplay.pose.HandSample
+import com.openplay.pose.CameraImageSource
 import com.openplay.pose.PoseSource
 
 /**
@@ -23,6 +24,7 @@ class GameEngine(
     val touches: TouchInput,
     val settings: GameSettings,
     scores: ScoreStore,
+    private val images: CameraImageSource = CameraImageSource { null },
 ) {
     val games: List<CameraGame> = listOf(BaseballGame(settings, scores))
     var game: CameraGame = games[0]
@@ -126,6 +128,10 @@ class GameEngine(
         }
         input.secondsSincePose = if (lastPoseNanos == 0L) 999f else (now - lastPoseNanos) / 1e9f
         if (input.secondsSincePose > 1f) input.body.reset()
+        input.pose = if (input.secondsSincePose < 0.5f) pose else null
+        input.coach.update(input.pose, frame.dt)
+        input.cameraImage = images.latest()
+        input.cameraActive = input.cameraImage != null || lastPoseNanos != 0L
 
         val down = touches.poll(touch)
         input.taps = touch[3].toInt()

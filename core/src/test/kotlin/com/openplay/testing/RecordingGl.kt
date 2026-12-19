@@ -54,6 +54,12 @@ class RecordingGl : GlBackend {
     fun beginCapture(name: String) {
         capturing = true
         always("frame", name)
+        for ((tex, p) in pictures) {
+            emit("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, tex))
+            emitPicture(p.first, p.second, p.third)
+        }
+        pictures.clear()
+        emit("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, boundTexture))
     }
 
     fun endCapture(name: String) {
@@ -119,11 +125,23 @@ class RecordingGl : GlBackend {
 
     override fun createTexture() = id().also { always("createTexture", it) }
     override fun deleteTexture(texture: Int) = always("deleteTexture", texture)
-    override fun bindTexture(target: Int, texture: Int) = always("bindTexture", target, texture)
+    override fun bindTexture(target: Int, texture: Int) {
+        boundTexture = texture
+        always("bindTexture", target, texture)
+    }
     override fun activeTexture(unit: Int) = always("activeTexture", unit)
     override fun texParameteri(target: Int, pname: Int, value: Int) = always("texParameteri", target, pname, value)
     override fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int) =
         always("texImage2D", target, level, internalFormat, w, h, format, type)
+    // Camera pictures arrive many times a second: keep only each texture's latest one and log it
+    // when a frame is captured, instead of logging megabytes of pixels per second.
+    private var boundTexture = 0
+    private val pictures = HashMap<Int, Triple<Int, Int, ByteArray>>()
+    override fun texImage2DRgba(w: Int, h: Int, data: ByteArray) {
+        if (capturing) emitPicture(w, h, data) else pictures[boundTexture] = Triple(w, h, data.copyOf(w * h * 4))
+    }
+    private fun emitPicture(w: Int, h: Int, data: ByteArray) =
+        emit("texImage2DRgba", arrayOf(w, h, java.util.Base64.getEncoder().encodeToString(data.copyOf(w * h * 4))))
     override fun createFramebuffer() = id().also { always("createFramebuffer", it) }
     override fun deleteFramebuffer(fbo: Int) = always("deleteFramebuffer", fbo)
     override fun bindFramebuffer(target: Int, fbo: Int) = always("bindFramebuffer", target, fbo)

@@ -2,8 +2,9 @@
 
 Camera-tracked active games for kids aged 5 to 12, running on an Android phone and shown on the
 TV. The phone sits by the TV with its camera facing the room; ML Kit pose detection follows the
-player's whole body, and the game reacts to real swings, jumps and reaches. Nothing is filmed or
-stored: camera frames are turned into a stick-figure pose on the phone and thrown away.
+player's whole body, and the game reacts to real swings, jumps and reaches. Nothing is recorded
+or sent anywhere: camera frames are turned into a stick-figure pose on the phone, and the only
+picture shown is a small live camera window on screen.
 
 Built on the same engine ideas as [PhantomFloor](https://github.com/ximfinity/expert-tribble):
 a platform-independent Kotlin core (frame loop, games, procedural GLSL shaders, synthesized
@@ -36,6 +37,23 @@ The player sees themselves as a glowing skeleton standing at the plate, holding 
 skeleton is anchored to the plate and sized to the screen whatever the child's height or how far
 they stand, so a 5-year-old and an adult play on the same field.
 
+## The camera window
+
+A small live view of the camera sits in the bottom-left corner, with the skeleton the tracker
+sees drawn on top, so players (and parents) can tell at a glance whether tracking works. Its
+frame is green when the player is well placed and amber with a tip when not:
+
+- **"Too close! Take a few steps back"** when the head or feet are cut off,
+- **"Too far! Come a little closer"** when the body is small in the picture,
+- **"Move this way"** with an arrow when they're off to one side,
+- **"Step in front of the camera"** when nobody is seen.
+
+The tip shows in the middle of the title screen and above the window during play. The advice
+only changes after holding for half a second, so it doesn't flicker. It can be turned off in
+settings (*Camera window with tips*).
+
+![off to the side](docs/screenshots/02b_off_to_the_side.jpg)
+
 ## Setup
 
 1. Install the APK on an Android 8+ phone (from the latest **Build APK** workflow run's artifacts
@@ -54,7 +72,7 @@ they stand, so a 5-year-old and an adult play on the same field.
 ```
 core/   Plain Kotlin, no Android: builds and tests on any JVM
   engine/   GameEngine (frame loop + input), settings, touch input
-  pose/     BodyPose, BodyMapper (pose -> on-screen "ghost"), SwingDetector
+  pose/     BodyPose, BodyMapper (pose -> on-screen "ghost"), SwingDetector, PoseCoach (where to stand)
   three/    Vec3, Camera3D (projection shared with the ray-traced shaders)
   games/    CameraGame (attract -> countdown -> play -> game over), baseball/
   gl/       GLES 3.0 facade (from PhantomFloor), sprites, text

@@ -12,6 +12,8 @@ import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import com.openplay.pose.BodyPose
+import com.openplay.pose.CameraImage
+import com.openplay.pose.CameraImageSource
 import com.openplay.pose.Joint
 import com.openplay.pose.PoseSource
 import java.util.concurrent.atomic.AtomicReference
@@ -33,10 +35,13 @@ import kotlinx.coroutines.tasks.await
  * Each pose is stamped with when its frame arrived (System.nanoTime, the render loop's clock),
  * so the game can tell where the ball was at that moment even though detection takes a while.
  */
-class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
+class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
 
     /** Mirror left/right so the player's skeleton moves like their reflection. */
     @Volatile var mirror = true
+
+    /** Also make a small colour picture of each frame for the on-screen camera window. */
+    @Volatile var thumbnails = true
 
     @Volatile var lastInferenceMs = 0L
         private set
@@ -44,6 +49,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
         private set
 
     private val latest = AtomicReference<BodyPose?>(null)
+    private val latestImage = AtomicReference<CameraImage?>(null)
     private val detector by lazy {
         PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build())
     }
@@ -59,6 +65,8 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
         val p = latest.get() ?: return null
         return if (nowNanos - p.timestampNanos > STALE_NANOS) null else p
     }
+
+    override fun latest(): CameraImage? = if (thumbnails) latestImage.get() else null
 
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
@@ -87,6 +95,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
         job = null
         while (true) channel?.tryReceive()?.getOrNull()?.proxy?.close() ?: break
         latest.set(null)
+        latestImage.set(null)
     }
 
     override fun analyze(image: ImageProxy) {
@@ -104,6 +113,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
         val input = InputImage.fromMediaImage(media, rotation)
         val w = (if (rotation % 180 == 0) proxy.width else proxy.height).toFloat()
         val h = (if (rotation % 180 == 0) proxy.height else proxy.width).toFloat()
+        if (thumbnails) latestImage.set(thumbnail(proxy, rotation, frame.arrivedNanos))
         val started = SystemClock.elapsedRealtime()
         val pose = detector.process(input).await()
         lastInferenceMs = SystemClock.elapsedRealtime() - started
@@ -116,6 +126,52 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
             count = 0
             countStart = now
         }
+    }
+
+    /**
+     * Shrinks the YUV frame to a [THUMB_WIDTH]-pixel-wide upright RGBA picture, mirrored like
+     * the pose, by point sampling: a few thousand pixels, well under a millisecond.
+     */
+    private fun thumbnail(proxy: ImageProxy, rotation: Int, nanos: Long): CameraImage {
+        val sw = proxy.width
+        val sh = proxy.height
+        val uprightW = if (rotation % 180 == 0) sw else sh
+        val uprightH = if (rotation % 180 == 0) sh else sw
+        val ow = THUMB_WIDTH
+        val oh = (ow * uprightH / uprightW).coerceAtLeast(1)
+        val out = ByteArray(ow * oh * 4)
+        val yP = proxy.planes[0]
+        val uP = proxy.planes[1]
+        val vP = proxy.planes[2]
+        val yb = yP.buffer
+        val ub = uP.buffer
+        val vb = vP.buffer
+        for (oy in 0 until oh) {
+            val uy = oy * uprightH / oh
+            for (ox in 0 until ow) {
+                val mx = if (mirror) ow - 1 - ox else ox
+                val ux = mx * uprightW / ow
+                // Upright (ux, uy) back to sensor coordinates.
+                val sx: Int
+                val sy: Int
+                when (rotation) {
+                    90 -> { sx = uy; sy = sh - 1 - ux }
+                    180 -> { sx = sw - 1 - ux; sy = sh - 1 - uy }
+                    270 -> { sx = sw - 1 - uy; sy = ux }
+                    else -> { sx = ux; sy = uy }
+                }
+                val y = (yb.get(sy * yP.rowStride + sx * yP.pixelStride).toInt() and 0xFF).toFloat()
+                val ci = (sy / 2) * uP.rowStride + (sx / 2) * uP.pixelStride
+                val u = (ub.get(ci).toInt() and 0xFF) - 128f
+                val v = (vb.get((sy / 2) * vP.rowStride + (sx / 2) * vP.pixelStride).toInt() and 0xFF) - 128f
+                val o = (oy * ow + ox) * 4
+                out[o] = (y + 1.402f * v).toInt().coerceIn(0, 255).toByte()
+                out[o + 1] = (y - 0.344f * u - 0.714f * v).toInt().coerceIn(0, 255).toByte()
+                out[o + 2] = (y + 1.772f * u).toInt().coerceIn(0, 255).toByte()
+                out[o + 3] = 255.toByte()
+            }
+        }
+        return CameraImage(ow, oh, out, nanos)
     }
 
     private fun convert(pose: Pose, w: Float, h: Float, nanos: Long): BodyPose? {
@@ -143,6 +199,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource {
         const val TAG = "PosePipeline"
         const val STALE_NANOS = 500_000_000L
         const val FRAME_DELAY_NANOS = 30_000_000L
+        const val THUMB_WIDTH = 192
 
         /** ML Kit landmark for each [Joint], in [Joint] order. */
         val LANDMARKS = intArrayOf(

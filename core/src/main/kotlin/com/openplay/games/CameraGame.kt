@@ -12,6 +12,7 @@ import com.openplay.gl.GlResources
 import com.openplay.gl.SpriteBatch
 import com.openplay.gl.TextRenderer
 import com.openplay.pose.Joint
+import com.openplay.pose.PoseCoach
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -71,16 +72,32 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
     private val confettiBits = ArrayList<Bit>()
 
     protected val shapes = SpriteBatch(4000)
+    /** Shapes drawn over the camera window (its skeleton and arrows). */
+    private val overlay = SpriteBatch(200)
     private lateinit var shapeProgram: GlProgram
+    private lateinit var windowProgram: GlProgram
+    private var windowTexture = 0
+    private var windowImageNanos = -1L
     private val text = TextRenderer()
-    private class Label(val s: String, val x: Float, val y: Float, val h: Float, val r: Float, val g: Float, val b: Float, val a: Float)
+    private class Label(val s: String, val x: Float, val y: Float, val h: Float, val r: Float, val g: Float, val b: Float, val a: Float, val left: Boolean = false)
     private val labels = ArrayList<Label>()
 
     open fun onSurfaceCreated(gl: GlResources) {
         this.gl = gl
         shapeProgram = gl.shaders.program("sprite.vert", "shape.frag")
+        windowProgram = gl.shaders.program("camera_window.vert", "camera_window.frag")
         text.onSurfaceCreated(gl)
         shapes.onSurfaceCreated()
+        overlay.onSurfaceCreated()
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        windowTexture = ids[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, windowTexture)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        windowImageNanos = -1L
     }
 
     open fun onResize(widthPx: Int, heightPx: Int) {}
@@ -132,10 +149,13 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         shapes.add(x, y, angle, size, r, g, b, a, type.toFloat(), p1, p2, p3)
 
     /** A rounded stick from (x0, y0) to (x1, y1) with the given [radius]. */
-    protected fun capsule(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, type: Int = Shapes.CAPSULE) {
+    protected fun capsule(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, type: Int = Shapes.CAPSULE) =
+        capsuleIn(shapes, x0, y0, x1, y1, radius, r, g, b, a, type)
+
+    private fun capsuleIn(batch: SpriteBatch, x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, type: Int = Shapes.CAPSULE) {
         val half = hypot(x1 - x0, y1 - y0) * 0.5f
         val size = half + radius
-        shape(type, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, size, r, g, b, a, p1 = radius / size, angle = atan2(y1 - y0, x1 - x0))
+        batch.add((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, atan2(y1 - y0, x1 - x0), size, r, g, b, a, type.toFloat(), radius / size)
     }
 
     protected fun label(s: String, x: Float, y: Float, h: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
@@ -332,8 +352,82 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         shapeProgram.set2f("uOffset", 0f, 0f)
         shapeProgram.set1f("uTime", frame.time)
         shapes.draw()
-        for (l in labels) text.draw(l.s, l.x, l.y, l.h, aspect, l.r, l.g, l.b, l.a)
+        overlay.begin()
+        if (settings.showCameraWindow && frame.input.cameraActive) {
+            drawCameraWindow()
+            shapeProgram.use()
+            overlay.draw()
+        }
+        for (l in labels) {
+            val x = if (l.left) l.x + text.width(l.s, l.h) / 2f else l.x
+            text.draw(l.s, x, l.y, l.h, aspect, l.r, l.g, l.b, l.a)
+        }
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    /**
+     * A small live view of the camera in the bottom-left corner with the tracked skeleton on top,
+     * framed green when the player is well placed, amber with a tip ("Take a few steps back")
+     * when not. Bigger on the title screen, smaller while playing.
+     */
+    private fun drawCameraWindow() {
+        val input = frame.input
+        val image = input.cameraImage
+        val advice = input.coach.advice
+        val imgAspect = image?.let { it.width.toFloat() / it.height } ?: input.pose?.imageAspect ?: (4f / 3f)
+        val playing = phase == Phase.PLAYING
+        val w = if (playing) 0.24f else 0.34f
+        val h = w / imgAspect
+        val x0 = 0.03f
+        val y0 = 0.03f
+        val border = 0.006f
+        val (br, bg, bb) = if (advice.good) Triple(0.3f, 0.9f, 0.4f) else Triple(1f, 0.7f, 0.15f)
+        val pulse = if (advice.good) 1f else 0.75f + 0.25f * sin(frame.time * 6f)
+
+        if (image != null && image.timestampNanos != windowImageNanos) {
+            windowImageNanos = image.timestampNanos
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, windowTexture)
+            GLES30.glTexImage2DRgba(image.width, image.height, image.rgba)
+        }
+        windowProgram.use()
+        windowProgram.set4f("uRect", x0, y0, x0 + w, y0 + h)
+        windowProgram.set1f("uAspect", aspect)
+        windowProgram.set1f("uBorder", border)
+        windowProgram.set4f("uBorderColor", br * pulse, bg * pulse, bb * pulse, 1f)
+        windowProgram.set1f("uHasImage", if (image != null && windowImageNanos >= 0) 1f else 0f)
+        windowProgram.set1f("uAlpha", 0.95f)
+        windowProgram.texture("uTex", 0, windowTexture)
+        gl.drawQuad()
+
+        // The skeleton the tracker sees, on the picture.
+        input.pose?.let { pose ->
+            fun px(j: Joint) = x0 + pose.x(j) * w
+            fun py(j: Joint) = y0 + pose.y(j) * h
+            val (r, g, b) = if (advice.good) Triple(0.4f, 1f, 0.5f) else Triple(1f, 0.85f, 0.3f)
+            for ((a, c) in BONES) {
+                if (pose.visible(a) && pose.visible(c)) capsuleIn(overlay, px(a), py(a), px(c), py(c), 0.0035f, r, g, b, 0.95f)
+            }
+            for (j in Joint.entries) if (pose.visible(j)) overlay.add(px(j), py(j), 0f, 0.006f, 1f, 1f, 1f, 1f, Shapes.DISC.toFloat())
+        }
+
+        // An arrow toward the middle when they're off to one side.
+        if (advice == PoseCoach.Advice.MOVE_LEFT || advice == PoseCoach.Advice.MOVE_RIGHT) {
+            val dir = if (advice == PoseCoach.Advice.MOVE_RIGHT) 1f else -1f
+            val cx = x0 + w / 2f + dir * w * 0.05f * sin(frame.time * 5f)
+            val cy = y0 + h / 2f
+            val len = w * 0.22f
+            val tip = cx + dir * len / 2f
+            capsuleIn(overlay, cx - dir * len / 2f, cy, tip, cy, 0.008f, 1f, 0.8f, 0.2f)
+            capsuleIn(overlay, tip, cy, tip - dir * len * 0.35f, cy + len * 0.3f, 0.008f, 1f, 0.8f, 0.2f)
+            capsuleIn(overlay, tip, cy, tip - dir * len * 0.35f, cy - len * 0.3f, 0.008f, 1f, 0.8f, 0.2f)
+        }
+
+        // The tip, above the window, when something needs fixing (the title screen says it in the middle).
+        if (!advice.good && phase != Phase.ATTRACT) {
+            val hgt = 0.045f
+            labels += Label(advice.message, x0, y0 + h + border + hgt * 0.9f, hgt, br, bg, bb, 1f, left = true)
+        }
     }
 
     private fun drawHud() {
@@ -357,9 +451,11 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         val cy = 0.2f
         val pulse = 0.5f + 0.5f * sin(phaseTime * 4f)
         val input = frame.input
+        val advice = input.coach.advice
         val msg = when {
+            input.hasBody && advice.good -> "Raise both hands to start!"
+            input.cameraActive && !advice.good -> advice.message
             input.hasBody -> "Raise both hands to start!"
-            input.secondsSincePose < 999f -> "Step back so the camera sees you"
             else -> "Raise both hands (or tap) to start"
         }
         label(msg, cx, 0.31f, 0.055f, 1f, 1f, 1f, 0.7f + 0.3f * pulse)
@@ -371,6 +467,14 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
 
     companion object {
         const val START_HOLD = 1.0f
+        private val BONES = listOf(
+            Joint.LEFT_SHOULDER to Joint.RIGHT_SHOULDER, Joint.LEFT_HIP to Joint.RIGHT_HIP,
+            Joint.LEFT_SHOULDER to Joint.LEFT_HIP, Joint.RIGHT_SHOULDER to Joint.RIGHT_HIP,
+            Joint.LEFT_SHOULDER to Joint.LEFT_ELBOW, Joint.LEFT_ELBOW to Joint.LEFT_WRIST,
+            Joint.RIGHT_SHOULDER to Joint.RIGHT_ELBOW, Joint.RIGHT_ELBOW to Joint.RIGHT_WRIST,
+            Joint.LEFT_HIP to Joint.LEFT_KNEE, Joint.LEFT_KNEE to Joint.LEFT_ANKLE,
+            Joint.RIGHT_HIP to Joint.RIGHT_KNEE, Joint.RIGHT_KNEE to Joint.RIGHT_ANKLE,
+        )
         const val OVER_SECONDS = 9f
         private val CONFETTI = arrayOf(
             floatArrayOf(1f, 0.3f, 0.4f), floatArrayOf(0.3f, 0.8f, 1f), floatArrayOf(1f, 0.85f, 0.2f),

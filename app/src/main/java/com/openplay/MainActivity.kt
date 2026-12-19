@@ -72,9 +72,10 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         prefs.load(settings)
         poses.mirror = prefs.mirror
+        poses.thumbnails = settings.showCameraWindow
         sound.enabled = prefs.sound
 
-        val engine = GameEngine(sound, poses, touches, settings, prefs)
+        val engine = GameEngine(sound, poses, touches, settings, prefs, poses)
         renderer = GameRenderer(applicationContext, engine)
         binding.glView.start(renderer, touches)
         camera = CameraController(this, this)
@@ -214,6 +215,12 @@ class MainActivity : AppCompatActivity() {
         skeletonSwitch.isChecked = settings.showSkeleton
         skeletonSwitch.setOnCheckedChangeListener { _, checked ->
             settings.showSkeleton = checked
+            prefs.save(settings)
+        }
+        cameraWindowSwitch.isChecked = settings.showCameraWindow
+        cameraWindowSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.showCameraWindow = checked
+            poses.thumbnails = checked
             prefs.save(settings)
         }
         mirrorSwitch.isChecked = prefs.mirror

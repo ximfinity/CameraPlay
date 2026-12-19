@@ -20,12 +20,20 @@ class RenderFramesTest {
         val h = Harness(Difficulty.ROOKIE)
         val game = h.engine.game as BaseballGame
         h.bot.raiseHandsToStart = false
+        h.bot.standScale = 1.7f
+        h.runSeconds(1.5f)
+        h.capture("00_title_too_close")
+        h.bot.standScale = 1f
         h.runSeconds(1.5f)
         h.capture("01_title")
         h.bot.raiseHandsToStart = true
         h.runUntil(5f) { game.phase == CameraGame.Phase.COUNTDOWN }
         h.runSeconds(1.2f)
         h.capture("02_countdown")
+        h.bot.standOffsetX = 0.32f
+        h.runSeconds(1.0f)
+        h.capture("02b_off_to_the_side")
+        h.bot.standOffsetX = 0f
         h.runUntil(10f) { game.pitchState == BaseballGame.PitchState.WINDUP }
         h.runSeconds(0.7f)
         h.capture("03_windup")

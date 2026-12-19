@@ -11,6 +11,8 @@ enum class Difficulty(val label: String, val ages: String) {
 class GameSettings {
     @Volatile var difficulty = Difficulty.ROOKIE
     @Volatile var showSkeleton = true
+    /** The small camera window with the tracked skeleton and "step back / come closer" tips. */
+    @Volatile var showCameraWindow = true
     /** Pitches per game. */
     @Volatile var pitchesPerGame = 10
 }

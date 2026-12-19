@@ -30,7 +30,7 @@ class Harness(difficulty: Difficulty = Difficulty.ROOKIE, val width: Int = 1280,
 
     init {
         GLES30.backend = gl
-        engine = GameEngine(sound, bot, TouchInput(), settings, ScoreStore.InMemory())
+        engine = GameEngine(sound, bot, TouchInput(), settings, ScoreStore.InMemory(), bot)
         engine.onSurfaceCreated { name -> File(SHADERS, name).readText() }
         engine.onSurfaceChanged(width, height)
     }
