@@ -130,6 +130,22 @@ void main() {
         col *= 0.9 + 0.2 * (p.y / max(vParams.y, 1e-3));
         // A lighter rim.
         col = mix(col, min(col * 1.8 + 0.15, vec3(1.0)), (1.0 - smoothstep(0.0, AA * 3.0, abs(d + AA * 2.0))) * vParams.w);
+    } else if (type == 29) {    // soap bubble: thin bright rim, rainbow sheen, highlight; p1 = pop 0..1, p2 = rainbow
+        float pop = vParams.y;
+        float rim = 1.0 - smoothstep(0.0, 0.16, abs(r - 0.9));
+        float fill = fillD(r - 0.96);
+        float ang = atan(p.y, p.x) + vParams.w;
+        vec3 sheen = 0.5 + 0.5 * cos(ang * 2.0 + r * 6.0 + vec3(0.0, 2.1, 4.2));
+        col = mix(vColor.rgb, sheen, 0.35 + 0.45 * vParams.z);
+        float hl = exp(-dot(p - vec2(-0.38, 0.4), p - vec2(-0.38, 0.4)) * 18.0);
+        a = fill * (0.12 + 0.7 * rim) + hl * 0.8 * fill;
+        col = col * (0.6 + 0.6 * rim) + vec3(1.0) * hl;
+        if (pop > 0.0) {
+            // Bursting: the rim breaks into a fading ring of droplets.
+            float drops = step(0.55, fract(ang * 2.0));
+            a = (1.0 - smoothstep(0.0, 0.1, abs(r - 0.9))) * drops * (1.0 - pop);
+            col = vec3(1.0);
+        }
     } else if (type == 27) {    // cartoon open hand; p1 = 1 mirrors
         vec2 q = p;
         if (vParams.y > 0.5) q.x = -q.x;

@@ -38,6 +38,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         "Hold your hands like a bat and swing when the ball gets to you.\n" +
         "Three strikes, you're out! Every run is 500 points."
     override val ambience = Ambience.BALLPARK
+    override val tagline = "Swing to hit home runs"
 
     enum class PitchState { WAITING, WINDUP, PITCHED, IN_PLAY, RESULT, SWITCH }
 

@@ -96,4 +96,47 @@ class RenderFramesTest {
         }
         h.gl.write(File(out, "two_players.json"), h.width, h.height)
     }
+
+    /** The home screen, every Temple Quest challenge, and Bubble Pop. */
+    @Test fun recordNewGames() {
+        assumeTrue("set -Drender.out to record frames", out != null)
+        val h = Harness(gameId = null)
+        val i = h.engine.games.indexOfFirst { it.id == "temple" }
+        val b = h.engine.home.tileBox(i)
+        h.explorer.script = { handsDown() }
+        h.runSeconds(1f)
+        h.explorer.script = { point((b[0] + b[2]) / 2f, (b[1] + b[3]) / 2f, h.aspect) }
+        h.runSeconds(1.2f)
+        h.capture("20_home_choosing")
+        h.runUntil(5f) { !h.engine.atHome }
+        val game = h.engine.game as com.openplay.games.temple.TempleGame
+        h.explorer.script = { handsDown() }
+        h.runSeconds(1.5f)
+        h.capture("21_temple_title")
+        com.openplay.testing.playTemple(h, game)
+        h.runUntil(10f) { game.phase == CameraGame.Phase.PLAYING }
+        h.runUntil(20f) { game.stageState == com.openplay.games.temple.TempleGame.StageState.ACTIVE }
+        h.runUntil(30f) { game.raft > 0.45f }
+        h.capture("22_temple_river")
+        h.runUntil(60f) { game.stage == com.openplay.games.temple.TempleGame.Stage.CLIMB && game.climbed >= 3 }
+        h.runSeconds(0.2f)
+        h.capture("23_temple_climb")
+        h.runUntil(60f) { game.stage == com.openplay.games.temple.TempleGame.Stage.RUN && game.obstacles.any { it.d < 0.35f && !it.resolved } }
+        h.capture("24_temple_boulders")
+        h.runUntil(90f) { game.stage == com.openplay.games.temple.TempleGame.Stage.IDOL && game.nextPiece >= 2 && game.held != null }
+        h.runSeconds(0.3f)
+        h.capture("25_temple_monkey_build")
+        h.runUntil(90f) { game.nextPiece >= 5 }
+        h.runSeconds(2.5f)
+        h.capture("26_temple_door_opens")
+        h.gl.write(File(out, "temple.json"), h.width, h.height)
+
+        val hb = Harness(gameId = "bubbles")
+        val bubbles = hb.engine.game as com.openplay.games.bubbles.BubbleGame
+        hb.explorer.script = { if (bubbles.phase == CameraGame.Phase.PLAYING) { left = 0.3f to 0.7f; right = 0.75f to 0.55f } else handsUp() }
+        hb.runUntil(10f) { bubbles.phase == CameraGame.Phase.PLAYING }
+        hb.runSeconds(8f)
+        hb.capture("27_bubble_pop")
+        hb.gl.write(File(out, "bubbles.json"), hb.width, hb.height)
+    }
 }

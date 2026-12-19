@@ -1,39 +1,28 @@
 package com.openplay.games
 
-import com.openplay.audio.Ambience
 import com.openplay.audio.Sfx
 import com.openplay.engine.Difficulty
-import com.openplay.engine.FrameState
 import com.openplay.engine.GameSettings
 import com.openplay.engine.ScoreStore
-import com.openplay.gl.GLES30
-import com.openplay.gl.GlProgram
-import com.openplay.gl.GlResources
-import com.openplay.gl.SpriteBatch
-import com.openplay.gl.TextRenderer
 import com.openplay.pose.Joint
-import com.openplay.pose.PoseCoach
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.random.Random
 
 /**
  * Base for camera games. Handles the shared flow:
- * ATTRACT (title, how to play, raise both hands or tap to start) -> COUNTDOWN (3, 2, 1) ->
- * PLAYING -> OVER (score, best) -> back to ATTRACT.
- *
- * Games draw in screen units (x in [0, aspect], y in [0, 1]) with [shape] and [label]; shapes
- * are drawn in the order they are added, labels on top of every shape.
+ * ATTRACT (title, how to play, raise both hands or tap to start; a Home button back to the menu)
+ * -> COUNTDOWN (3, 2, 1) -> PLAYING -> OVER (score, best) -> back to ATTRACT.
  */
-abstract class CameraGame(val id: String, val title: String, protected val settings: GameSettings, private val scores: ScoreStore) {
+abstract class CameraGame(id: String, title: String, settings: GameSettings, private val scores: ScoreStore) :
+    Screen(id, title, settings) {
 
     enum class Phase { ATTRACT, COUNTDOWN, PLAYING, OVER }
 
     /** Instructions shown on the attract screen; use \n for line breaks. */
     protected abstract val howToPlay: String
-    open val ambience: Ambience = Ambience.SILENT
+    /** One line for the home screen's tile. */
+    open val tagline: String = ""
 
     var phase = Phase.ATTRACT
         private set
@@ -43,15 +32,10 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         protected set
     var best = 0
         private set
-    protected var aspect = 16f / 9f
-        private set
-    protected val rng = Random(Random.nextLong())
-    protected lateinit var frame: FrameState
-        private set
-    protected lateinit var gl: GlResources
-        private set
     protected var difficulty = Difficulty.ROOKIE
         private set
+    /** Set when the player picks Home; the engine goes back to the menu and clears it. */
+    var wantsHome = false
 
     private var overMessage = ""
     private var newBest = false
@@ -59,48 +43,23 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
     private var startHold = 0f
     private var pendingFanfare = -1f
     private var bestLoadedFor: Difficulty? = null
-
-    private class Floater(val text: String, val x: Float, val y: Float, val h: Float, val r: Float, val g: Float, val b: Float, var age: Float = 0f)
-    private val floaters = ArrayList<Floater>()
     private var shownScore = 0
     private var scoreBounce = 0f
+    private val homeButton = HoverButton()
 
     private class Banner(val text: String, val sub: String, val r: Float, val g: Float, val b: Float, val seconds: Float, var age: Float = 0f)
     private var banner: Banner? = null
 
-    private class Bit(var x: Float, var y: Float, var vx: Float, var vy: Float, var age: Float, val r: Float, val g: Float, val b: Float, var spin: Float)
-    private val confettiBits = ArrayList<Bit>()
+    override val showCursor get() = phase == Phase.ATTRACT || phase == Phase.OVER
+    override val smallCameraWindow get() = phase == Phase.PLAYING
+    override val cameraTipAboveWindow get() = phase != Phase.ATTRACT
 
-    protected val shapes = SpriteBatch(4000)
-    /** Shapes drawn over the camera window (its skeleton and arrows). */
-    private val overlay = SpriteBatch(200)
-    private lateinit var shapeProgram: GlProgram
-    private lateinit var windowProgram: GlProgram
-    private var windowTexture = 0
-    private var windowImageNanos = -1L
-    private val text = TextRenderer()
-    private class Label(val s: String, val x: Float, val y: Float, val h: Float, val r: Float, val g: Float, val b: Float, val a: Float, val left: Boolean = false)
-    private val labels = ArrayList<Label>()
-
-    open fun onSurfaceCreated(gl: GlResources) {
-        this.gl = gl
-        shapeProgram = gl.shaders.program("sprite.vert", "shape.frag")
-        windowProgram = gl.shaders.program("camera_window.vert", "camera_window.frag")
-        text.onSurfaceCreated(gl)
-        shapes.onSurfaceCreated()
-        overlay.onSurfaceCreated()
-        val ids = IntArray(1)
-        GLES30.glGenTextures(1, ids, 0)
-        windowTexture = ids[0]
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, windowTexture)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        windowImageNanos = -1L
+    override fun onShow() {
+        super.onShow()
+        if (phase != Phase.ATTRACT) setPhase(Phase.ATTRACT)
+        wantsHome = false
+        homeButton.reset()
     }
-
-    open fun onResize(widthPx: Int, heightPx: Int) {}
 
     // --- Hooks for games ------------------------------------------------------------------------
 
@@ -108,8 +67,6 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
     protected abstract fun updatePlaying(dt: Float)
     /** Called every frame in every phase, before [updatePlaying] (animations that never stop). */
     protected open fun updateAlways(dt: Float) {}
-    /** Full-screen background passes (drawn first, e.g. the ray-traced ballpark). */
-    protected abstract fun drawBackground()
     /** Adds the game's shapes and labels for this frame (all phases). */
     protected abstract fun drawWorld()
     /** Text in the top-right corner while playing, e.g. "Pitch 3 of 10". */
@@ -135,48 +92,79 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         floater("+$points", x, y, 0.07f, r, g, b)
     }
 
-    /** Floating text that rises and fades. */
-    protected fun floater(text: String, x: Float, y: Float, h: Float = 0.06f, r: Float = 1f, g: Float = 1f, b: Float = 1f) {
-        floaters += Floater(text, x, y, h, r, g, b)
-    }
-
     /** A big message across the middle of the screen ("HOME RUN!"). */
     protected fun banner(text: String, sub: String = "", r: Float = 1f, g: Float = 0.85f, b: Float = 0.2f, seconds: Float = 2f) {
         banner = Banner(text, sub, r, g, b, seconds)
     }
 
-    protected fun shape(type: Int, x: Float, y: Float, size: Float, r: Float, g: Float, b: Float, a: Float = 1f, p1: Float = 0f, p2: Float = 0f, p3: Float = 0f, angle: Float = 0f) =
-        shapes.add(x, y, angle, size, r, g, b, a, type.toFloat(), p1, p2, p3)
+    /** Colors and hat of the cartoon kid drawn for the player. */
+    class Avatar(
+        val shirt: FloatArray, val pants: FloatArray, val hat: FloatArray,
+        /** 0 = baseball cap, 1 = explorer's hat. */
+        val hatStyle: Int = 0,
+        val skin: FloatArray = floatArrayOf(0.96f, 0.78f, 0.62f),
+    )
 
-    /** A rounded stick from (x0, y0) to (x1, y1) with the given [radius]. */
-    protected fun capsule(x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, type: Int = Shapes.CAPSULE) =
-        capsuleIn(shapes, x0, y0, x1, y1, radius, r, g, b, a, type)
-
-    private fun capsuleIn(batch: SpriteBatch, x0: Float, y0: Float, x1: Float, y1: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, type: Int = Shapes.CAPSULE) {
-        val half = hypot(x1 - x0, y1 - y0) * 0.5f
-        val size = half + radius
-        batch.add((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, atan2(y1 - y0, x1 - x0), size, r, g, b, a, type.toFloat(), radius / size)
-    }
-
-    protected fun label(s: String, x: Float, y: Float, h: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
-        labels += Label(s, x, y, h, r, g, b, a)
-    }
-
-    /** A label whose left edge is at [x]. */
-    protected fun labelLeft(s: String, x: Float, y: Float, h: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
-        labels += Label(s, x, y, h, r, g, b, a, left = true)
-    }
-
-    /** Width of a label in screen units. */
-    protected fun labelWidth(s: String, h: Float) = text.width(s, h)
-
-    protected fun confetti(x: Float, y: Float, count: Int) {
-        repeat(count) {
-            val an = rng.nextFloat() * 6.283f
-            val v = 0.2f + rng.nextFloat() * 0.6f
-            val c = CONFETTI[rng.nextInt(CONFETTI.size)]
-            confettiBits += Bit(x, y, cos(an) * v, sin(an) * v + 0.3f, 0f, c[0], c[1], c[2], rng.nextFloat() * 6f)
+    /**
+     * Draws the player as a cartoon kid, posed like them, where [com.openplay.pose.BodyMapper]
+     * put their body on screen.
+     */
+    protected fun drawAvatar(look: Avatar, alpha: Float = 1f) {
+        val input = frame.input
+        if (!input.hasBody) return
+        val body = input.body
+        val sx = body.sx
+        val sy = body.sy
+        val v = body.visible
+        val t = body.torsoOnScreen
+        fun ok(j: Joint) = v[j.ordinal]
+        fun x(j: Joint) = sx[j.ordinal]
+        fun y(j: Joint) = sy[j.ordinal]
+        fun stick(a: Joint, b: Joint, w: Float, c: FloatArray) {
+            if (ok(a) && ok(b)) capsule(x(a), y(a), x(b), y(b), w, c[0], c[1], c[2], alpha)
         }
+        val ls = Joint.LEFT_SHOULDER; val rs = Joint.RIGHT_SHOULDER
+        val lh = Joint.LEFT_HIP; val rh = Joint.RIGHT_HIP
+        if (!ok(ls) || !ok(rs)) return
+        val nx = (x(ls) + x(rs)) / 2f
+        val ny = (y(ls) + y(rs)) / 2f
+        val hx = if (ok(lh) && ok(rh)) (x(lh) + x(rh)) / 2f else nx
+        val hy = if (ok(lh) && ok(rh)) (y(lh) + y(rh)) / 2f else ny - t
+        val shoe = floatArrayOf(0.15f, 0.12f, 0.12f)
+
+        // Legs, then the body, then arms in front.
+        stick(lh, Joint.LEFT_KNEE, t * 0.1f, look.pants); stick(Joint.LEFT_KNEE, Joint.LEFT_ANKLE, t * 0.09f, look.pants)
+        stick(rh, Joint.RIGHT_KNEE, t * 0.1f, look.pants); stick(Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE, t * 0.09f, look.pants)
+        for (a in listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) if (ok(a)) {
+            val side = if (x(a) < hx) -1f else 1f
+            capsule(x(a), y(a) - t * 0.03f, x(a) + side * t * 0.12f, y(a) - t * 0.05f, t * 0.06f, shoe[0], shoe[1], shoe[2], alpha)
+        }
+        if (ok(lh) && ok(rh)) capsule(x(lh), y(lh), x(rh), y(rh), t * 0.12f, look.pants[0], look.pants[1], look.pants[2], alpha)
+        val width = (hypot(x(ls) - x(rs), y(ls) - y(rs)) * 0.45f).coerceIn(t * 0.2f, t * 0.42f)
+        capsule(nx, ny - width * 0.25f, hx, hy + width * 0.2f, width, look.shirt[0], look.shirt[1], look.shirt[2], alpha)
+        // Head and hat.
+        val n = Joint.NOSE
+        val headX = if (ok(n)) x(n) else nx
+        val headY = if (ok(n)) y(n) + t * 0.05f else ny + t * 0.38f
+        val hr = t * 0.2f
+        capsule(nx, ny, headX, headY, t * 0.07f, look.skin[0] * 0.9f, look.skin[1] * 0.9f, look.skin[2] * 0.9f, alpha)
+        shape(Shapes.DISC, headX, headY, hr, look.skin[0], look.skin[1], look.skin[2], alpha)
+        shape(Shapes.DISC, headX - hr * 0.35f, headY + hr * 0.05f, hr * 0.12f, 0.1f, 0.1f, 0.1f, alpha)
+        shape(Shapes.DISC, headX + hr * 0.35f, headY + hr * 0.05f, hr * 0.12f, 0.1f, 0.1f, 0.1f, alpha)
+        capsule(headX - hr * 0.3f, headY - hr * 0.42f, headX + hr * 0.3f, headY - hr * 0.42f, hr * 0.07f, 0.6f, 0.2f, 0.2f, alpha)
+        val hc = look.hat
+        if (look.hatStyle == 1) {
+            capsule(headX - hr * 1.45f, headY + hr * 0.45f, headX + hr * 1.45f, headY + hr * 0.45f, hr * 0.14f, hc[0] * 0.85f, hc[1] * 0.85f, hc[2] * 0.85f, alpha)
+            shape(Shapes.DISC, headX, headY + hr * 0.62f, hr * 0.78f, hc[0], hc[1], hc[2], alpha)
+            capsule(headX - hr * 0.7f, headY + hr * 0.55f, headX + hr * 0.7f, headY + hr * 0.55f, hr * 0.1f, 0.35f, 0.22f, 0.12f, alpha)
+        } else {
+            shape(Shapes.DISC, headX, headY + hr * 0.45f, hr * 0.85f, hc[0], hc[1], hc[2], alpha)
+            capsule(headX, headY + hr * 0.4f, headX + hr * 1.3f, headY + hr * 0.3f, hr * 0.14f, hc[0] * 0.8f, hc[1] * 0.8f, hc[2] * 0.8f, alpha)
+        }
+        // Arms: sleeve to the elbow, then skin, then a hand.
+        stick(ls, Joint.LEFT_ELBOW, t * 0.085f, look.shirt); stick(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, t * 0.07f, look.skin)
+        stick(rs, Joint.RIGHT_ELBOW, t * 0.085f, look.shirt); stick(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, t * 0.07f, look.skin)
+        for (w in listOf(Joint.LEFT_WRIST, Joint.RIGHT_WRIST)) if (ok(w)) shape(Shapes.DISC, x(w), y(w), t * 0.095f, look.skin[0], look.skin[1], look.skin[2], alpha)
     }
 
     // --- Frame plumbing -------------------------------------------------------------------------
@@ -199,21 +187,31 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         }
     }
 
-    fun update(frame: FrameState) {
-        this.frame = frame
-        aspect = frame.aspect
-        val dt = frame.dt
+    override fun updateScreen(dt: Float) {
         phaseTime += dt
         syncDifficulty()
         val input = frame.input
         val wantsStart = input.taps > 0 || input.body.handsUp() && input.hasBody
 
+        if (phase == Phase.ATTRACT || phase == Phase.OVER) {
+            val inside = cursorIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1) && !input.body.handsUp()
+            val tapped = tappedIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1)
+            if (homeButton.update(inside, tapped, dt)) {
+                frame.sound.play(Sfx.CLICK)
+                wantsHome = true
+                return
+            }
+            if (inside) cursorProgress = homeButton.progress
+        }
+        val startTap = input.taps > 0 && !tappedIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1)
+
         when (phase) {
             Phase.ATTRACT -> {
                 val before = startHold
-                startHold = if (wantsStart) startHold + dt else (startHold - dt * 2f).coerceAtLeast(0f)
-                if (input.taps > 0) startHold = START_HOLD
-                if (wantsStart && before == 0f) frame.sound.play(Sfx.CLICK, 0.5f)
+                val starting = startTap || input.body.handsUp() && input.hasBody
+                startHold = if (starting) startHold + dt else (startHold - dt * 2f).coerceAtLeast(0f)
+                if (startTap) startHold = START_HOLD
+                if (starting && before == 0f) frame.sound.play(Sfx.CLICK, 0.5f)
                 if (startHold >= START_HOLD && phaseTime > 0.5f) {
                     frame.sound.play(Sfx.CLICK)
                     score = 0
@@ -243,7 +241,7 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
                         confetti(aspect / 2f, 0.55f, 80)
                     }
                 }
-                if (phaseTime > OVER_SECONDS || (phaseTime > 2.5f && wantsStart)) setPhase(Phase.ATTRACT)
+                if (phaseTime > OVER_SECONDS || (phaseTime > 2.5f && (wantsStart && !tappedIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1)))) setPhase(Phase.ATTRACT)
             }
         }
         updateAlways(dt)
@@ -254,26 +252,11 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
             scoreBounce = 1f
         }
         scoreBounce = (scoreBounce - dt * 3f).coerceAtLeast(0f)
-        floaters.forEach { it.age += dt }
-        floaters.removeAll { it.age > 1.2f }
         banner?.let { it.age += dt; if (it.age > it.seconds) banner = null }
-        for (bit in confettiBits) {
-            bit.age += dt
-            bit.vy -= 0.9f * dt
-            bit.vx *= 1f - dt * 0.8f
-            bit.x += bit.vx * dt
-            bit.y += bit.vy * dt
-            bit.spin += dt * 8f
-        }
-        confettiBits.removeAll { it.age > 2.5f || it.y < -0.1f }
     }
 
-    fun draw() {
-        shapes.begin()
-        labels.clear()
-        drawBackground()
+    override fun drawScreen() {
         drawWorld()
-
         when (phase) {
             Phase.ATTRACT -> drawAttract()
             Phase.COUNTDOWN -> {
@@ -292,6 +275,7 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
                 if (phaseTime > 2.5f) label("Raise both hands to play again", aspect / 2f, 0.3f, 0.05f, 0.8f, 0.9f, 1f, 0.6f + 0.4f * sin(phaseTime * 4f))
             }
         }
+        if (phase == Phase.ATTRACT || phase == Phase.OVER) drawHomeButton()
 
         banner?.let { bn ->
             val pop = 1f + 0.4f * kotlin.math.exp(-bn.age * 8f) * cos(bn.age * 20f)
@@ -299,98 +283,18 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
             label(bn.text, aspect / 2f, 0.66f, 0.13f * pop, bn.r, bn.g, bn.b, fade)
             if (bn.sub.isNotEmpty()) label(bn.sub, aspect / 2f, 0.54f, 0.06f, 1f, 1f, 1f, fade)
         }
-        for (f in floaters) {
-            val k = f.age / 1.2f
-            label(f.text, f.x, f.y + k * 0.1f, f.h * (1f + 0.3f * (1f - k)), f.r, f.g, f.b, 1f - k * k)
-        }
-        for (bit in confettiBits) {
-            val a = (1f - bit.age / 2.5f).coerceIn(0f, 1f)
-            shape(Shapes.DISC, bit.x, bit.y, 0.008f + 0.004f * sin(bit.spin), bit.r, bit.g, bit.b, a)
-        }
-
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        shapeProgram.use()
-        shapeProgram.set1f("uAspect", aspect)
-        shapeProgram.set2f("uOffset", 0f, 0f)
-        shapeProgram.set1f("uTime", frame.time)
-        shapes.draw()
-        overlay.begin()
-        if (settings.showCameraWindow && frame.input.cameraActive) {
-            drawCameraWindow()
-            shapeProgram.use()
-            overlay.draw()
-        }
-        for (l in labels) {
-            val x = if (l.left) l.x + text.width(l.s, l.h) / 2f else l.x
-            text.draw(l.s, x, l.y, l.h, aspect, l.r, l.g, l.b, l.a)
-        }
-        GLES30.glDisable(GLES30.GL_BLEND)
     }
 
-    /**
-     * A small live view of the camera in the bottom-left corner with the tracked skeleton on top,
-     * framed green when the player is well placed, amber with a tip ("Take a few steps back")
-     * when not. Bigger on the title screen, smaller while playing.
-     */
-    private fun drawCameraWindow() {
-        val input = frame.input
-        val image = input.cameraImage
-        val advice = input.coach.advice
-        val imgAspect = image?.let { it.width.toFloat() / it.height } ?: input.pose?.imageAspect ?: (4f / 3f)
-        val playing = phase == Phase.PLAYING
-        val w = if (playing) 0.24f else 0.34f
-        val h = w / imgAspect
-        val x0 = 0.03f
-        val y0 = 0.03f
-        val border = 0.006f
-        val (br, bg, bb) = if (advice.good) Triple(0.3f, 0.9f, 0.4f) else Triple(1f, 0.7f, 0.15f)
-        val pulse = if (advice.good) 1f else 0.75f + 0.25f * sin(frame.time * 6f)
-
-        if (image != null && image.timestampNanos != windowImageNanos) {
-            windowImageNanos = image.timestampNanos
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, windowTexture)
-            GLES30.glTexImage2DRgba(image.width, image.height, image.rgba)
-        }
-        windowProgram.use()
-        windowProgram.set4f("uRect", x0, y0, x0 + w, y0 + h)
-        windowProgram.set1f("uAspect", aspect)
-        windowProgram.set1f("uBorder", border)
-        windowProgram.set4f("uBorderColor", br * pulse, bg * pulse, bb * pulse, 1f)
-        windowProgram.set1f("uHasImage", if (image != null && windowImageNanos >= 0) 1f else 0f)
-        windowProgram.set1f("uAlpha", 0.95f)
-        windowProgram.texture("uTex", 0, windowTexture)
-        gl.drawQuad()
-
-        // The skeleton the tracker sees, on the picture.
-        input.pose?.let { pose ->
-            fun px(j: Joint) = x0 + pose.x(j) * w
-            fun py(j: Joint) = y0 + pose.y(j) * h
-            val (r, g, b) = if (advice.good) Triple(0.4f, 1f, 0.5f) else Triple(1f, 0.85f, 0.3f)
-            for ((a, c) in BONES) {
-                if (pose.visible(a) && pose.visible(c)) capsuleIn(overlay, px(a), py(a), px(c), py(c), 0.0035f, r, g, b, 0.95f)
-            }
-            for (j in Joint.entries) if (pose.visible(j)) overlay.add(px(j), py(j), 0f, 0.006f, 1f, 1f, 1f, 1f, Shapes.DISC.toFloat())
-        }
-
-        // An arrow toward the middle when they're off to one side.
-        if (advice == PoseCoach.Advice.MOVE_LEFT || advice == PoseCoach.Advice.MOVE_RIGHT) {
-            val dir = if (advice == PoseCoach.Advice.MOVE_RIGHT) 1f else -1f
-            val cx = x0 + w / 2f + dir * w * 0.05f * sin(frame.time * 5f)
-            val cy = y0 + h / 2f
-            val len = w * 0.22f
-            val tip = cx + dir * len / 2f
-            capsuleIn(overlay, cx - dir * len / 2f, cy, tip, cy, 0.008f, 1f, 0.8f, 0.2f)
-            capsuleIn(overlay, tip, cy, tip - dir * len * 0.35f, cy + len * 0.3f, 0.008f, 1f, 0.8f, 0.2f)
-            capsuleIn(overlay, tip, cy, tip - dir * len * 0.35f, cy - len * 0.3f, 0.008f, 1f, 0.8f, 0.2f)
-        }
-
-        // The tip, above the window, when something needs fixing (the title screen says it in the middle).
-        if (!advice.good && phase != Phase.ATTRACT) {
-            val hgt = 0.045f
-            labels += Label(advice.message, x0, y0 + h + border + hgt * 0.9f, hgt, br, bg, bb, 1f, left = true)
-        }
+    private fun drawHomeButton() {
+        val hot = homeButton.progress > 0f
+        val cx = (HOME_X0 + HOME_X1) / 2f
+        val cy = (HOME_Y0 + HOME_Y1) / 2f
+        panel(cx, cy, HOME_X1 - HOME_X0, HOME_Y1 - HOME_Y0, 0.03f, 0.08f, 0.12f, 0.22f, if (hot) 0.9f else 0.7f, rim = 1f)
+        // A little house.
+        val hx = HOME_X0 + 0.04f
+        shape(Shapes.ROUND_RECT, hx, cy - 0.008f, 0.017f, 1f, 0.9f, 0.5f, 1f, p1 = 0.8f, p2 = 0.1f)
+        shape(Shapes.ROUND_RECT, hx, cy + 0.012f, 0.016f, 1f, 0.6f, 0.3f, 1f, p1 = 1f, p2 = 0.1f, angle = 0.785f)
+        labelLeft("Home", hx + 0.03f, cy, 0.045f, 1f, 1f, 1f)
     }
 
     /** The final score on the game-over screen, under the message. */
@@ -436,19 +340,12 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
 
     companion object {
         const val START_HOLD = 1.0f
-        private val BONES = listOf(
-            Joint.LEFT_SHOULDER to Joint.RIGHT_SHOULDER, Joint.LEFT_HIP to Joint.RIGHT_HIP,
-            Joint.LEFT_SHOULDER to Joint.LEFT_HIP, Joint.RIGHT_SHOULDER to Joint.RIGHT_HIP,
-            Joint.LEFT_SHOULDER to Joint.LEFT_ELBOW, Joint.LEFT_ELBOW to Joint.LEFT_WRIST,
-            Joint.RIGHT_SHOULDER to Joint.RIGHT_ELBOW, Joint.RIGHT_ELBOW to Joint.RIGHT_WRIST,
-            Joint.LEFT_HIP to Joint.LEFT_KNEE, Joint.LEFT_KNEE to Joint.LEFT_ANKLE,
-            Joint.RIGHT_HIP to Joint.RIGHT_KNEE, Joint.RIGHT_KNEE to Joint.RIGHT_ANKLE,
-        )
         const val OVER_SECONDS = 9f
-        private val CONFETTI = arrayOf(
-            floatArrayOf(1f, 0.3f, 0.4f), floatArrayOf(0.3f, 0.8f, 1f), floatArrayOf(1f, 0.85f, 0.2f),
-            floatArrayOf(0.5f, 1f, 0.5f), floatArrayOf(0.85f, 0.45f, 1f),
-        )
+        // The Home button, top left.
+        const val HOME_X0 = 0.03f
+        const val HOME_X1 = 0.25f
+        const val HOME_Y0 = 0.87f
+        const val HOME_Y1 = 0.97f
     }
 }
 
@@ -462,9 +359,9 @@ object Shapes {
     const val STAR = 5
     /** Additive soft glow. */
     const val GLOW = 11
-    /** Shaded baseball; p1 = spin angle. */
+    /** Shaded ball (optic green with white seams); p1 = spin angle. */
     const val BALL = 20
-    /** Solid stick; p1 = radius / size (see CameraGame.capsule). */
+    /** Solid stick; p1 = radius / size (see Screen.capsule). */
     const val CAPSULE = 21
     /** Wooden bat, handle at the -x end; p1 = radius / size. */
     const val BAT = 23
@@ -478,4 +375,6 @@ object Shapes {
     const val HAND = 27
     /** Rounded panel as wide as the sprite; p1 = half-height, p2 = corner radius (fractions of size), p3 = rim 0..1. */
     const val ROUND_RECT = 28
+    /** Soap bubble with a rainbow sheen; p1 = pop progress 0..1. */
+    const val BUBBLE = 29
 }

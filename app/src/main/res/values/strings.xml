@@ -22,7 +22,7 @@
     <string name="sound">Sound effects</string>
     <string name="section_setup">Setting up</string>
     <string name="setup_help">Prop the phone up below or beside the TV, camera facing the room, about 2–3 m (7–10 ft) from where the player stands. The whole body should fit in view. Swing your hands together like holding a bat. No camera? Drag a finger across the screen to swing.</string>
-    <string name="first_run_hint">Stand back so the camera sees your whole body, then raise both hands to start</string>
+    <string name="first_run_hint">Stand back so the camera sees your whole body, then raise a hand and hold it over a game to play</string>
     <string name="no_camera_hint">Camera off: drag a finger across the screen to swing</string>
     <string name="permission_camera_denied">Without the camera, swing by dragging a finger across the screen</string>
     <string name="version_label">Version %1$s · camera images are never saved or sent anywhere</string>

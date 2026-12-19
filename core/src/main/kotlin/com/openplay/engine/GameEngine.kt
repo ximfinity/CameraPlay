@@ -2,7 +2,11 @@ package com.openplay.engine
 
 import com.openplay.audio.SoundOutput
 import com.openplay.games.CameraGame
+import com.openplay.games.HomeScreen
+import com.openplay.games.Screen
 import com.openplay.games.baseball.BaseballGame
+import com.openplay.games.bubbles.BubbleGame
+import com.openplay.games.temple.TempleGame
 import com.openplay.gl.GLES30
 import com.openplay.gl.GlResources
 import com.openplay.gl.ShaderSource
@@ -26,10 +30,49 @@ class GameEngine(
     val settings: GameSettings,
     scores: ScoreStore,
     private val images: CameraImageSource = CameraImageSource { null },
+    /** Start on the home screen (false: straight into the first game, for tests). */
+    startAtHome: Boolean = true,
 ) {
-    val games: List<CameraGame> = listOf(BaseballGame(settings, scores))
+    val games: List<CameraGame> = listOf(
+        BaseballGame(settings, scores),
+        TempleGame(settings, scores),
+        BubbleGame(settings, scores),
+    )
+    /** The menu of games, driven by a raised hand. */
+    val home = HomeScreen(settings, games)
+    /** What's on screen now. */
+    var screen: Screen = if (startAtHome) home else games[0]
+        private set
+    /** The game being played, or the last one picked. */
     var game: CameraGame = games[0]
         private set
+    @Volatile var atHome = startAtHome
+        private set
+
+    /** Opens the game with this [id] at its title screen. */
+    fun open(id: String) {
+        val g = games.firstOrNull { it.id == id } ?: return
+        game = g
+        show(g)
+    }
+
+    /** Back to the home screen. */
+    fun goHome() = show(home)
+
+    @Volatile private var homeRequested = false
+    /** Any thread: go back to the home screen at the next frame (the phone's Back button). */
+    fun requestHome() { homeRequested = true }
+
+    private fun show(s: Screen) {
+        screen = s
+        atHome = s === home
+        val body = frame.input.body
+        body.anchorOffsetX = 0f
+        body.anchorY = 0.12f
+        body.torsoOnScreen = 0.26f
+        s.onShow()
+        sound.setAmbience(s.ambience)
+    }
 
     var onError: (Throwable) -> Unit = {}
     @Volatile var fps = 0f
@@ -61,18 +104,19 @@ class GameEngine(
         try {
             val gl = GlResources(ShaderSource(shaders))
             for (g in games) g.onSurfaceCreated(gl)
+            home.onSurfaceCreated(gl)
             ready = true
         } catch (t: Throwable) {
             fail(t)
         }
-        sound.setAmbience(game.ambience)
+        sound.setAmbience(screen.ambience)
         lastNanos = 0L
     }
 
     fun onSurfaceChanged(width: Int, height: Int) {
         this.width = width.coerceAtLeast(1)
         this.height = height.coerceAtLeast(1)
-        if (ready) game.onResize(this.width, this.height)
+        if (ready) screen.onResize(this.width, this.height)
     }
 
     fun drawFrame(now: Long) {
@@ -93,8 +137,15 @@ class GameEngine(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (ready && !failed) {
             try {
-                game.update(frame)
-                game.draw()
+                // Screen changes asked for last frame happen before this frame's update.
+                val g = screen
+                if (homeRequested) { homeRequested = false; if (!atHome) goHome() }
+                when {
+                    g === home && home.chosen != null -> { val id = home.chosen!!; home.chosen = null; open(id) }
+                    g is CameraGame && g.wantsHome -> { g.wantsHome = false; goHome() }
+                }
+                screen.update(frame)
+                screen.draw()
             } catch (t: Throwable) {
                 fail(t)
             }
@@ -110,7 +161,7 @@ class GameEngine(
 
     private fun fail(t: Throwable) {
         failed = true
-        lastError = "${game.title}: ${t.message}"
+        lastError = "${screen.title}: ${t.message}"
         onError(t)
     }
 
@@ -153,5 +204,6 @@ class GameEngine(
             input.newSamples += HandSample.toward(now, touch[0], touch[1], touch[0] - aspect / 2f, touch[1] - 0.05f, scale, input.body.levelAt(touch[1]))
             input.usingTouch = true
         }
+        input.cursor.update(input.pose, down, input.fingerX, input.fingerY, aspect, frame.dt)
     }
 }

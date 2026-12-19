@@ -19,20 +19,37 @@ class SoundLog : SoundOutput {
 }
 
 /** Runs the real engine headlessly at a fixed frame rate with a [BatterBot] in front of the camera. */
-class Harness(difficulty: Difficulty = Difficulty.ROOKIE, val width: Int = 1280, val height: Int = 720) {
+class Harness(
+    difficulty: Difficulty = Difficulty.ROOKIE,
+    /** The game to open, or null to start on the home screen. */
+    gameId: String? = "baseball",
+    val width: Int = 1280,
+    val height: Int = 720,
+) {
     val gl = RecordingGl()
     val sound = SoundLog()
     val settings = GameSettings().apply { this.difficulty = difficulty }
     lateinit var engine: GameEngine
     val bot = BatterBot({ engine })
+    val explorer = ExplorerBot()
+    /** True to have the [explorer] in front of the camera instead of the baseball [bot]. */
+    var useExplorer = gameId != "baseball"
+    val aspect get() = width.toFloat() / height
     var now = 1_000_000_000L
         private set
 
     init {
         GLES30.backend = gl
-        engine = GameEngine(sound, bot, TouchInput(), settings, ScoreStore.InMemory(), bot)
+        engine = GameEngine(
+            sound,
+            { now -> if (useExplorer) explorer.latest(now) else bot.latest(now) },
+            TouchInput(), settings, ScoreStore.InMemory(),
+            { if (useExplorer) null else bot.latest() },
+            startAtHome = gameId == null,
+        )
         engine.onSurfaceCreated { name -> File(SHADERS, name).readText() }
         engine.onSurfaceChanged(width, height)
+        if (gameId != null && gameId != "baseball") engine.open(gameId)
     }
 
     fun step(frames: Int = 1) {

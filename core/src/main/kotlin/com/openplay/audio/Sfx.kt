@@ -14,7 +14,9 @@ enum class Sfx(val loud: Boolean = false) {
     MITT,
     /** The pitcher's throw. */
     THROW,
-    POP, CHIME, BEEP, CLICK, BONK, FANFARE(loud = true), CHEER(loud = true), BIG_CHEER(loud = true), AWW, THUD;
+    POP, CHIME, BEEP, CLICK, BONK, FANFARE(loud = true), CHEER(loud = true), BIG_CHEER(loud = true), AWW, THUD,
+    /** A paddle in water. */
+    SPLASH;
 
     internal fun voices(gain: Float, pan: Float, rng: Random): List<Voice> {
         val seed = rng.nextInt()
@@ -28,6 +30,10 @@ enum class Sfx(val loud: Boolean = false) {
             TIP -> listOf(
                 NoiseVoice(0.05f, 0.0005f, 5000f, 1500f, gain * 0.5f, pan, seed = seed),
                 ToneVoice(700f, 500f, 0.05f, 0.0005f, Wave.TRIANGLE, gain * 0.25f, pan),
+            )
+            SPLASH -> listOf(
+                NoiseVoice(0.3f, 0.004f, 1600f, 350f, gain * 0.6f, pan, seed = seed),
+                NoiseVoice(0.12f, 0.002f, 5000f, 2000f, gain * 0.25f, pan, highpass = true, seed = seed + 1),
             )
             SWOOSH -> listOf(NoiseVoice(0.28f, 0.08f, 600f, 3200f, gain * 0.45f, pan, highpass = true, seed = seed))
             MITT -> listOf(
@@ -78,6 +84,7 @@ data class Ambience(
     companion object {
         val SILENT = Ambience()
         val BALLPARK = Ambience(crowd = 0.5f, organ = 0.05f)
+        val JUNGLE = Ambience(crowd = 0.08f, organ = 0.04f)
     }
 }
 

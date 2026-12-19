@@ -86,6 +86,16 @@ class MainActivity : AppCompatActivity() {
             true
         }
         bindControls()
+        // Back goes to the home screen first, then leaves the app.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    binding.controlPanel.visibility == View.VISIBLE -> togglePanel()
+                    !engine.atHome -> engine.requestHome()
+                    else -> finish()
+                }
+            }
+        })
 
         if (prefs.firstRun) {
             prefs.firstRun = false

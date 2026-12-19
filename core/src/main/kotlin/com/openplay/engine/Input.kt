@@ -38,6 +38,8 @@ class TouchInput {
 class PlayerInput {
     val body = BodyMapper()
     val swings = SwingDetector()
+    /** A pointer driven by a raised hand (or a finger), for menus and grabbing things. */
+    val cursor = com.openplay.pose.HandCursor()
     /** Hand samples that arrived this frame (camera or finger), oldest first. */
     val newSamples = ArrayList<HandSample>(4)
     var fingerDown = false

@@ -19,7 +19,40 @@ sound) behind a small GL facade, with a thin Android shell for the camera, ML Ki
 *Screenshots are rendered from the real shaders in headless WebGL2 while a bot plays
 (`tools/render`, see below).*
 
-## The first game: Batter Up!
+## The home screen
+
+The app opens on a menu of games, played with no remote: **raise a hand** and a glowing hand
+cursor follows it (your arm's reach covers the whole TV), then **hold it over a game** until its
+ring fills. Every game's title screen has a **Home** button in the corner that works the same way,
+and the phone's Back button also returns to the menu. On the phone itself, tapping works too.
+
+![home](docs/screenshots/20_home_choosing.jpg)
+
+## Temple Quest
+
+A jungle adventure in four challenges, each against the clock. Finish one in time to win its gem
+(and a time bonus); the next challenge starts either way.
+
+1. **River crossing**: paddle a raft past the crocodiles by pulling your arms down like paddles.
+   Alternating left and right is fastest.
+2. **Temple wall**: climb by reaching up to the glowing stone with the hand on that side.
+3. **Boulder run**: step left or right to dodge boulders rolling down a torch-lit corridor, and
+   duck under the logs.
+4. **The golden monkey**: the statue is in five pieces on shelves around the room. Hold your hand
+   on a piece to grab it, carry it to the pedestal and build the monkey from the bottom up: base,
+   legs, body, arms, head. Finish it and the treasure door slides open.
+
+| River | Golden monkey |
+|---|---|
+| ![river](docs/screenshots/22_temple_river.jpg) | ![monkey](docs/screenshots/25_temple_monkey_build.jpg) |
+
+## Bubble Pop
+
+Bubbles drift up over a sunny meadow: pop them with your hands. Rainbow bubbles are worth 30,
+golden star bubbles 100, and quick pops in a row build a combo. One minute per round; a great
+first game for the youngest players.
+
+## Batter Up!
 
 A cartoon kid stands in the batter's box, beside the plate (on the left for a right-hander, on
 the right for a lefty, picked up from which way you swing), and swings when you swing: your hands
@@ -94,11 +127,12 @@ core/   Plain Kotlin, no Android: builds and tests on any JVM
   engine/   GameEngine (frame loop + input), settings, touch input
   pose/     BodyPose, PoseSmoother (One Euro), BodyMapper (pose -> screen), SwingDetector, PoseCoach (where to stand)
   three/    Vec3, Camera3D (projection shared with the ray-traced shaders)
-  games/    CameraGame (attract -> countdown -> play -> game over), baseball/
+  games/    Screen, HomeScreen (hand-cursor menu), CameraGame (attract -> countdown -> play -> game over),
+            baseball/, temple/, bubbles/
   gl/       GLES 3.0 facade (from PhantomFloor), sprites, text
   audio/    Real-time synthesizer and sound effects (from PhantomFloor), crowd ambience
 app/    Android: CameraX + ML Kit pose, GLSurfaceView, TV presentation, settings, AudioTrack
-  src/main/assets/shaders/   ballpark.frag (sky, stands, crowd, fence, diamond), shape.frag, ...
+  src/main/assets/shaders/   ballpark.frag, temple.frag, meadow.frag, menu.frag, shape.frag, ...
 tools/render/replay.js       Replays recorded GL calls in headless Chromium -> PNG
 ```
 
@@ -128,8 +162,6 @@ The engine (pose -> batter, swing/gesture detection, 3D projection, ray-traced b
 built to host more games. Good next candidates:
 
 - **Goalie**: dive and stretch to block soccer shots (hands and body as the save area).
-- **Bubble Pop / Fruit Ninja-style slicing**: swipe hands through floating objects; great for the
-  youngest players.
 - **Jump the Rope / Hurdles**: jump detection from hip height; a runner on a track.
 - **Hoops**: a basketball shooting motion; arc and power from the arm.
 - **Mirror Dance / Freeze Dance**: match the pose on screen, freeze when the music stops.

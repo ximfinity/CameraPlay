@@ -1,0 +1,152 @@
+package com.openplay.games
+
+import com.openplay.audio.Sfx
+import com.openplay.engine.GameSettings
+import com.openplay.gl.GlProgram
+import com.openplay.gl.GlResources
+import kotlin.math.sin
+
+/**
+ * The menu: one big tile per game. Raise a hand to bring up the hand cursor, and hold it over a
+ * tile to fill its ring and open the game (or tap a tile on the phone).
+ */
+class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("home", "OpenPlay", settings) {
+
+    /** The id of the game the player picked; the engine opens it and clears this. */
+    var chosen: String? = null
+
+    private val buttons = games.map { HoverButton(HOLD_SECONDS) }
+    private lateinit var backdrop: GlProgram
+
+    override val showCursor get() = true
+    override val smallCameraWindow get() = true
+
+    override fun onSurfaceCreated(gl: GlResources) {
+        super.onSurfaceCreated(gl)
+        backdrop = gl.shaders.program("fullscreen.vert", "menu.frag")
+    }
+
+    override fun onShow() {
+        super.onShow()
+        chosen = null
+        buttons.forEach { it.reset() }
+    }
+
+    /** The screen box of tile [i]: x0, y0, x1, y1. */
+    fun tileBox(i: Int): FloatArray {
+        val n = games.size
+        val w = minOf(0.46f, (aspect - 0.12f) / n - 0.05f)
+        val gap = 0.05f
+        val total = n * w + (n - 1) * gap
+        val x0 = aspect / 2f - total / 2f + i * (w + gap)
+        return floatArrayOf(x0, TILE_Y0, x0 + w, TILE_Y1)
+    }
+
+    override fun updateScreen(dt: Float) {
+        if (shownFor < 0.6f) return // ignore a hand that was already up when the menu appeared
+        for (i in games.indices) {
+            val b = tileBox(i)
+            val inside = cursorIn(b[0], b[1], b[2], b[3])
+            if (buttons[i].update(inside, tappedIn(b[0], b[1], b[2], b[3]), dt)) {
+                frame.sound.play(Sfx.CHIME)
+                chosen = games[i].id
+                return
+            }
+            if (inside) {
+                if (buttons[i].progress < dt * 1.5f / HOLD_SECONDS) frame.sound.play(Sfx.CLICK, 0.4f)
+                cursorProgress = buttons[i].progress
+            }
+        }
+    }
+
+    override fun drawBackground() {
+        backdrop.use()
+        backdrop.set1f("uTime", frame.time)
+        backdrop.set1f("uAspect", aspect)
+        gl.drawFullscreen()
+    }
+
+    override fun drawScreen() {
+        val cx = aspect / 2f
+        label("OpenPlay", cx, 0.88f, 0.13f, 1f, 0.88f, 0.3f)
+        val input = frame.input
+        val advice = input.coach.advice
+        val msg = when {
+            input.cameraActive && !advice.good -> advice.message
+            input.cursor.active -> "Hold your hand over a game to play"
+            else -> "Raise a hand to choose a game (or tap one)"
+        }
+        label(msg, cx, 0.77f, 0.055f, 0.9f, 0.95f, 1f, 0.75f + 0.25f * sin(frame.time * 3f))
+
+        for (i in games.indices) {
+            val b = tileBox(i)
+            val g = games[i]
+            val p = buttons[i].progress
+            val w = b[2] - b[0]
+            val h = b[3] - b[1]
+            val tx = (b[0] + b[2]) / 2f
+            val ty = (b[1] + b[3]) / 2f
+            val hot = p > 0f
+            val grow = 1f + 0.04f * p
+            val c = TILE_COLORS[i % TILE_COLORS.size]
+            if (hot) shape(Shapes.GLOW, tx, ty, w * 0.75f, c[0], c[1], c[2], 0.5f)
+            panel(tx, ty, w * grow, h * grow, 0.035f, c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f, 0.92f, rim = 1f)
+            panel(tx, b[1] + h * 0.62f, w * 0.88f * grow, h * 0.56f, 0.025f, c[0] * 0.75f, c[1] * 0.75f, c[2] * 0.75f, 0.9f)
+            drawIcon(g.id, tx, b[1] + h * 0.62f, h * 0.22f)
+            label(g.title, tx, b[1] + h * 0.24f, 0.056f, 1f, 1f, 1f)
+            if (g.tagline.isNotEmpty()) label(g.tagline, tx, b[1] + h * 0.13f, 0.032f, 0.85f, 0.9f, 1f, 0.85f)
+            if (g.best > 0) label("Best ${g.best}", tx, b[1] + h * 0.05f, 0.03f, 1f, 0.9f, 0.5f, 0.8f)
+            // Fill bar along the bottom edge while the hand rests on it.
+            if (hot) capsule(b[0] + 0.03f, b[1] + 0.012f, b[0] + 0.03f + (w - 0.06f) * p, b[1] + 0.012f, 0.007f, 0.5f, 1f, 0.6f)
+        }
+    }
+
+    /** A picture for each game's tile. */
+    private fun drawIcon(id: String, x: Float, y: Float, s: Float) {
+        val t = frame.time
+        when (id) {
+            "baseball" -> {
+                capsule(x - s * 0.9f, y - s * 0.55f, x + s * 0.35f, y + s * 0.7f, s * 0.13f, 0.85f, 0.62f, 0.35f, 1f, Shapes.BAT)
+                shape(Shapes.GLOW, x + s * 0.45f, y - s * 0.1f, s * 0.9f, 0.7f, 1f, 0.4f, 0.4f)
+                shape(Shapes.BALL, x + s * 0.45f, y - s * 0.1f, s * 0.45f, 1f, 1f, 1f, p1 = t * 2f)
+            }
+            "temple" -> {
+                // A stepped temple with a golden monkey statue on top.
+                for (k in 0 until 4) {
+                    val ww = s * (2.0f - k * 0.42f)
+                    panel(x, y - s * 0.75f + k * s * 0.3f, ww, s * 0.3f, s * 0.04f, 0.55f - k * 0.03f, 0.5f - k * 0.03f, 0.4f, 1f)
+                }
+                panel(x, y - s * 0.8f, s * 0.34f, s * 0.42f, s * 0.12f, 0.12f, 0.08f, 0.06f, 1f)
+                drawMonkeyIcon(x, y + s * 0.52f, s * 0.55f)
+            }
+            "bubbles" -> {
+                for (k in 0 until 5) {
+                    val bx = x + sin(k * 2.1f + t * 0.8f) * s * 0.8f
+                    val by = y + ((k * 0.23f + t * 0.12f) % 1f - 0.5f) * s * 1.8f
+                    shape(Shapes.BUBBLE, bx, by, s * (0.25f + 0.1f * k % 3), 0.7f, 0.9f, 1f)
+                }
+            }
+        }
+    }
+
+    private fun drawMonkeyIcon(x: Float, y: Float, s: Float) {
+        val (r, g, b) = Triple(1f, 0.78f, 0.25f)
+        shape(Shapes.GLOW, x, y, s * 1.8f, 1f, 0.85f, 0.3f, 0.45f)
+        shape(Shapes.DISC, x - s * 0.62f, y + s * 0.1f, s * 0.28f, r * 0.9f, g * 0.9f, b * 0.9f)
+        shape(Shapes.DISC, x + s * 0.62f, y + s * 0.1f, s * 0.28f, r * 0.9f, g * 0.9f, b * 0.9f)
+        shape(Shapes.DISC, x, y, s * 0.6f, r, g, b)
+        shape(Shapes.DISC, x, y - s * 0.18f, s * 0.36f, 1f, 0.9f, 0.6f)
+        shape(Shapes.DISC, x - s * 0.2f, y + s * 0.12f, s * 0.08f, 0.2f, 0.12f, 0.05f)
+        shape(Shapes.DISC, x + s * 0.2f, y + s * 0.12f, s * 0.08f, 0.2f, 0.12f, 0.05f)
+    }
+
+    companion object {
+        const val HOLD_SECONDS = 1.3f
+        const val TILE_Y0 = 0.27f
+        const val TILE_Y1 = 0.71f
+        private val TILE_COLORS = listOf(
+            floatArrayOf(0.3f, 0.75f, 0.4f), floatArrayOf(0.95f, 0.6f, 0.2f), floatArrayOf(0.35f, 0.6f, 1f),
+            floatArrayOf(0.9f, 0.35f, 0.6f),
+        )
+    }
+}
