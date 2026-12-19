@@ -32,6 +32,7 @@ class SpriteBatch(val capacity: Int) {
         }
         GLES30.glBindVertexArray(0)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        pointersMoved = false
     }
 
     fun begin() {
@@ -59,14 +60,38 @@ class SpriteBatch(val capacity: Int) {
 
     /** Uploads and draws everything added since [begin]. The caller binds the program and blend state. */
     fun draw() {
+        upload()
+        drawRange(0, count)
+    }
+
+    /** Sends the sprites added since [begin] to the GPU, ahead of one or more [drawRange] calls. */
+    fun upload() {
         if (count == 0) return
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glBufferSubData(GLES30.GL_ARRAY_BUFFER, 0, data, count * FLOATS)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+
+    /**
+     * Draws sprites [first] until [first] + [n] (uploaded by [upload]), so other drawing can go
+     * between groups of sprites while keeping the order they were added in.
+     */
+    fun drawRange(first: Int, n: Int) {
+        val end = minOf(first + n, count)
+        if (first >= end) return
         GLES30.glBindVertexArray(vao)
-        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, count)
+        if (first > 0 || pointersMoved) {
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            val stride = FLOATS * 4
+            for (attr in 0 until 3) GLES30.glVertexAttribPointer(attr, 4, GLES30.GL_FLOAT, false, stride, attr * 16 + first * stride)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+            pointersMoved = first > 0
+        }
+        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, end - first)
         GLES30.glBindVertexArray(0)
     }
+
+    private var pointersMoved = false
 
     companion object {
         const val FLOATS = 12

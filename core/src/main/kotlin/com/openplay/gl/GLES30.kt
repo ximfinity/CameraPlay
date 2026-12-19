@@ -31,6 +31,7 @@ object GLES30 {
     const val GL_EXTENSIONS = 0x1F03
     const val GL_NEAREST = 0x2600
     const val GL_LINEAR = 0x2601
+    const val GL_LINEAR_MIPMAP_LINEAR = 0x2703
     const val GL_TEXTURE_MAG_FILTER = 0x2800
     const val GL_TEXTURE_MIN_FILTER = 0x2801
     const val GL_TEXTURE_WRAP_S = 0x2802
@@ -114,6 +115,7 @@ object GLES30 {
         backend.texImage2D(target, level, internalFormat, w, h, format, type)
     /** Uploads tightly packed RGBA8 pixels ([w] x [h], rows top to bottom) into the bound TEXTURE_2D. */
     fun glTexImage2DRgba(w: Int, h: Int, data: ByteArray) = backend.texImage2DRgba(w, h, data)
+    fun glGenerateMipmap(target: Int) = backend.generateMipmap(target)
     fun glGenFramebuffers(n: Int, out: IntArray, offset: Int) { for (i in 0 until n) out[offset + i] = backend.createFramebuffer() }
     fun glDeleteFramebuffers(n: Int, ids: IntArray, offset: Int) { for (i in 0 until n) backend.deleteFramebuffer(ids[offset + i]) }
     fun glBindFramebuffer(target: Int, fbo: Int) = backend.bindFramebuffer(target, fbo)
@@ -176,6 +178,7 @@ interface GlBackend {
     fun texParameteri(target: Int, pname: Int, value: Int)
     fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int)
     fun texImage2DRgba(w: Int, h: Int, data: ByteArray)
+    fun generateMipmap(target: Int)
     fun createFramebuffer(): Int
     fun deleteFramebuffer(fbo: Int)
     fun bindFramebuffer(target: Int, fbo: Int)
@@ -187,4 +190,10 @@ interface GlBackend {
      * image) into the currently bound TEXTURE_2D, premultiplied. Returns the image's width / height.
      */
     fun uploadText(text: String): Float
+
+    /**
+     * Decodes the art file `art/<name>.png` (shipped with the app) into the bound TEXTURE_2D as
+     * premultiplied RGBA and returns its width / height, or 0 if there is no such file.
+     */
+    fun uploadImage(name: String): Float
 }

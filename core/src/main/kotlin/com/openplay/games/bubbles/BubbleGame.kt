@@ -38,12 +38,12 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     private var spawnClock = 0f
     private var combo = 0
     private var comboClock = 0f
-    private lateinit var backdrop: GlProgram
+    private lateinit var sceneShader: GlProgram
     private val hands = FloatArray(4)
 
     override fun onSurfaceCreated(gl: GlResources) {
         super.onSurfaceCreated(gl)
-        backdrop = gl.shaders.program("fullscreen.vert", "meadow.frag")
+        sceneShader = gl.shaders.program("fullscreen.vert", "meadow.frag")
     }
 
     private val rate get() = when (difficulty) { Difficulty.ROOKIE -> 1.3f; Difficulty.ALL_STAR -> 1.9f; Difficulty.PRO -> 2.6f }
@@ -148,9 +148,10 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun drawBackground() {
-        backdrop.use()
-        backdrop.set1f("uTime", frame.time)
-        backdrop.set1f("uAspect", aspect)
+        if (backdrop("bg_meadow")) return
+        sceneShader.use()
+        sceneShader.set1f("uTime", frame.time)
+        sceneShader.set1f("uAspect", aspect)
         gl.drawFullscreen()
     }
 

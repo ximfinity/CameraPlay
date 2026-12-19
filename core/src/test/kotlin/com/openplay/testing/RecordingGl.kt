@@ -16,7 +16,10 @@ import kotlin.math.ceil
  * frames; calls that create or fill objects (shaders, textures, text) are always logged, so a
  * captured frame can use anything made earlier.
  */
-class RecordingGl : GlBackend {
+class RecordingGl(
+    /** Where `art/<name>.png` files are read from: the app's own assets. */
+    private val artDir: File = File("../app/src/main/assets/art"),
+) : GlBackend {
 
     var capturing = false
     private val log = StringBuilder()
@@ -54,6 +57,7 @@ class RecordingGl : GlBackend {
     fun beginCapture(name: String) {
         capturing = true
         always("frame", name)
+        syncPointers()
         for ((tex, p) in pictures) {
             emit("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, tex))
             emitPicture(p.first, p.second, p.third)
@@ -109,15 +113,52 @@ class RecordingGl : GlBackend {
         drawing("uniformMatrix3fv", l, v.copyOfRange(offset, offset + count * 9))
 
     override fun createBuffer() = id().also { always("createBuffer", it) }
-    override fun bindBuffer(target: Int, buffer: Int) = always("bindBuffer", target, buffer)
+    override fun bindBuffer(target: Int, buffer: Int) {
+        if (target == GLES30.GL_ARRAY_BUFFER) boundArrayBuffer = buffer
+        always("bindBuffer", target, buffer)
+    }
     override fun bufferData(target: Int, sizeBytes: Int, usage: Int) = always("bufferData", target, sizeBytes, usage)
     override fun bufferSubData(target: Int, offsetBytes: Int, data: FloatArray, count: Int) =
         drawing("bufferSubData", target, offsetBytes, data.copyOf(count))
     override fun createVertexArray() = id().also { always("createVertexArray", it) }
-    override fun bindVertexArray(vao: Int) = always("bindVertexArray", vao)
+    override fun bindVertexArray(vao: Int) {
+        boundVao = vao
+        always("bindVertexArray", vao)
+    }
     override fun enableVertexAttribArray(index: Int) = always("enableVertexAttribArray", index)
-    override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
-        always("vertexAttribPointer", index, size, type, normalized, stride, offset)
+    // Sprite batches re-point their attributes every frame to draw in groups. Outside captured
+    // frames only the latest pointer of each (vertex array, attribute) is kept, and logged when
+    // the next frame is captured if it differs from what the log last set.
+    private var boundVao = 0
+    private var boundArrayBuffer = 0
+    private data class Pointer(val buffer: Int, val size: Int, val type: Int, val normalized: Boolean, val stride: Int, val offset: Int)
+    private val loggedPointers = HashMap<Pair<Int, Int>, Pointer>()
+    private val actualPointers = HashMap<Pair<Int, Int>, Pointer>()
+    private fun emitPointer(index: Int, p: Pointer) =
+        emit("vertexAttribPointer", arrayOf(index, p.size, p.type, p.normalized, p.stride, p.offset))
+    override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) {
+        val key = boundVao to index
+        val p = Pointer(boundArrayBuffer, size, type, normalized, stride, offset)
+        actualPointers[key] = p
+        if (capturing || key !in loggedPointers) {
+            if (loggedPointers[key] != p) { emitPointer(index, p); loggedPointers[key] = p }
+        }
+    }
+    private fun syncPointers() {
+        var touched = false
+        for ((key, p) in actualPointers) {
+            if (loggedPointers[key] == p) continue
+            emit("bindVertexArray", arrayOf(key.first))
+            emit("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, p.buffer))
+            emitPointer(key.second, p)
+            loggedPointers[key] = p
+            touched = true
+        }
+        if (touched) {
+            emit("bindVertexArray", arrayOf(boundVao))
+            emit("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, boundArrayBuffer))
+        }
+    }
     override fun vertexAttribDivisor(index: Int, divisor: Int) = always("vertexAttribDivisor", index, divisor)
     override fun drawArrays(mode: Int, first: Int, count: Int) = drawing("drawArrays", mode, first, count)
     override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) =
@@ -157,5 +198,40 @@ class RecordingGl : GlBackend {
         val w = (ceil(metrics.stringWidth(text).toDouble()).toInt() + 32).coerceAtLeast(1)
         always("uploadText", text, w)
         return w / 128f
+    }
+
+    override fun generateMipmap(target: Int) = always("generateMipmap", target)
+
+    /** Art is logged once, when uploaded, scaled down to [ART_MAX] px so logs stay small. */
+    override fun uploadImage(name: String): Float {
+        val file = File(artDir, "$name.png")
+        if (!file.isFile) return 0f
+        val src = javax.imageio.ImageIO.read(file) ?: return 0f
+        val k = minOf(1.0, ART_MAX.toDouble() / maxOf(src.width, src.height))
+        val w = maxOf(1, (src.width * k).toInt())
+        val h = maxOf(1, (src.height * k).toInt())
+        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+        img.createGraphics().apply {
+            setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY)
+            drawImage(src, 0, 0, w, h, null)
+            dispose()
+        }
+        val px = ByteArray(w * h * 4)
+        for (y in 0 until h) for (x in 0 until w) {
+            val argb = img.getRGB(x, y)
+            val a = argb ushr 24
+            val o = (y * w + x) * 4
+            px[o] = ((argb shr 16 and 255) * a / 255).toByte()
+            px[o + 1] = ((argb shr 8 and 255) * a / 255).toByte()
+            px[o + 2] = ((argb and 255) * a / 255).toByte()
+            px[o + 3] = a.toByte()
+        }
+        always("uploadImage", w, h, java.util.Base64.getEncoder().encodeToString(px))
+        return src.width.toFloat() / src.height
+    }
+
+    private companion object {
+        const val ART_MAX = 384
     }
 }

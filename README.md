@@ -90,6 +90,23 @@ outs, player 2 steps up (raise both hands when ready) and the game ends with the
 | All-Star | 8-10 | adds curveballs, 3 in 4 are strikes | timing (±0.2 s) **and** the bat's height must meet the ball |
 | Pro | 11+ | all four pitches, more balls to lay off | tighter timing (±0.14 s) and height, no ring, quicker fielders |
 
+## Game art
+
+Everything is drawn in code by default. Generated cartoon art can replace parts of it: drop a
+PNG named as below into `app/src/main/assets/art/` and the game uses it, and a missing file
+keeps the drawn look. Sprites need transparent backgrounds; backdrops are 16:9 and fill the
+screen.
+
+| file | where |
+|---|---|
+| `bg_home`, `tile_baseball`, `tile_temple`, `tile_bubbles`, `hand_cursor` | home screen and hand cursor |
+| `pitcher`, `fielder`, `target_50`, `target_100`, `target_200`, `target_300` | Batter Up! |
+| `bg_idol`, `idol_base`, `idol_legs`, `idol_body`, `idol_arms`, `idol_head`, `idol_full`, `gem`, `rock`, `log` | Temple Quest |
+| `bg_meadow` | Bubble Pop |
+
+Moving scenes (the ballpark, river, cliff and corridor) keep their animated shader backdrops,
+so the player can still see themselves move.
+
 ## The camera window
 
 A small live view of the camera sits in the bottom-left corner, with the skeleton the tracker

@@ -1,6 +1,8 @@
 package com.openplay.gl
 
+import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -92,6 +94,7 @@ object AndroidGlBackend : GlBackend {
         ES.glPixelStorei(ES.GL_UNPACK_ALIGNMENT, 1)
         ES.glTexImage2D(ES.GL_TEXTURE_2D, 0, ES.GL_RGBA, w, h, 0, ES.GL_RGBA, ES.GL_UNSIGNED_BYTE, pixels)
     }
+    override fun generateMipmap(target: Int) = ES.glGenerateMipmap(target)
     override fun createFramebuffer() = gen { ES.glGenFramebuffers(1, it, 0) }
     override fun deleteFramebuffer(fbo: Int) { one[0] = fbo; ES.glDeleteFramebuffers(1, one, 0) }
     override fun bindFramebuffer(target: Int, fbo: Int) = ES.glBindFramebuffer(target, fbo)
@@ -117,5 +120,21 @@ object AndroidGlBackend : GlBackend {
         GLUtils.texImage2D(ES.GL_TEXTURE_2D, 0, bmp, 0)
         bmp.recycle()
         return w.toFloat() / h
+    }
+
+    /** The app's assets, for [uploadImage]. Set before the first frame. */
+    var assets: AssetManager? = null
+    private var artFiles: Set<String>? = null
+
+    override fun uploadImage(name: String): Float {
+        val am = assets ?: return 0f
+        val files = artFiles ?: (am.list("art")?.toSet() ?: emptySet()).also { artFiles = it }
+        if ("$name.png" !in files) return 0f
+        val bmp = am.open("art/$name.png").use { BitmapFactory.decodeStream(it) } ?: return 0f
+        ES.glPixelStorei(ES.GL_UNPACK_ALIGNMENT, 1)
+        GLUtils.texImage2D(ES.GL_TEXTURE_2D, 0, bmp, 0) // Android uploads bitmaps premultiplied
+        val aspect = bmp.width.toFloat() / bmp.height
+        bmp.recycle()
+        return aspect
     }
 }

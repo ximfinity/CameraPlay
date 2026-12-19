@@ -159,7 +159,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val dist = 22f + rng.nextFloat() * 34f
         val h = 3.5f + rng.nextFloat() * 12f
         val a = Math.toRadians(spray.toDouble()).toFloat()
-        val points = if (golden) 300 else 50 * (1 + rng.nextInt(5))
+        val points = if (golden) 300 else TARGET_POINTS[rng.nextInt(TARGET_POINTS.size)]
         targets += BonusTarget(Vec3(dist * sin(a), h, dist * cos(a)), golden, rng.nextFloat() * 6.28f, points)
     }
 
@@ -616,6 +616,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                 val a = (1f - popped / 0.6f).coerceIn(0f, 1f) * (1f - near * 0.7f)
                 val (r, g, b) = if (tg.golden) Triple(1f, 0.8f, 0.15f) else Triple(0.35f, 0.85f, 1f)
                 shape(Shapes.GLOW, x, y, size * 2.4f * grow, r, g, b, 0.5f * a)
+                val bob = sin(frame.time * 2.2f + tg.phase) * 0.12f
+                if (image("target_${tg.points}", x, y, size * 2.3f * grow, a, angle = bob, flash = popped / 0.6f)) return@Item
                 shape(Shapes.TARGET, x, y, size * grow, r, g, b, a, p1 = popped / 0.6f, p2 = if (tg.golden) 1f else 0f, angle = frame.time * 0.6f + tg.phase)
                 if (popped == 0f && a > 0.5f) label("${tg.points}", x, y - size * 1.55f, (size * 0.8f).coerceIn(0.026f, 0.05f), r, g, b, a)
             }
@@ -788,6 +790,13 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (m < 0.002f) return
         val cx = proj[0]
         val cy = proj[1]
+        if (jersey == FIELD_TEAM) {
+            // Generated art when it ships: hops while running, reaches up for a catch.
+            val hop = if (run >= 0f) abs(sin(run)) * 0.12f else 0f
+            val tilt = if (run >= 0f) sin(run) * 0.12f else 0f
+            val h = if (gloveUp) 1.5f else 1.3f
+            if (image("fielder", cx, cy + (h / 2f + hop) * m, h * m, angle = tilt)) return
+        }
         fun px(u: Float) = cx + u * m
         fun py(u: Float) = cy + u * m
         val w = 0.1f * m
@@ -820,11 +829,6 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (m < 0.003f) return
         fun px(x: Float) = fx + x * m
         fun py(y: Float) = fy + (y + 0.25f) * m // standing on the mound
-        val w = 0.11f * m
-        val skin = floatArrayOf(0.96f, 0.78f, 0.62f)
-        val jersey = floatArrayOf(FIELD_TEAM.r, FIELD_TEAM.g, FIELD_TEAM.b)
-        val pants = floatArrayOf(0.93f, 0.93f, 0.95f)
-
         // Windup: 0 idle, rises to 1 at release, then follows through.
         val wind = when {
             phase != Phase.PLAYING -> 0f
@@ -832,6 +836,14 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             pitchState == PitchState.PITCHED -> (1f + stateTime * 3f).coerceAtMost(1.6f)
             else -> 0f
         }
+        val lean = if (wind <= 1f) sin(wind * PI.toFloat()) * 0.18f else -(wind - 1f) * 0.45f
+        val lift = sin(wind.coerceAtMost(1f) * PI.toFloat()) * 0.12f
+        if (image("pitcher", px(0f), py(0.95f + lift), 1.95f * m, angle = lean)) return
+        val w = 0.11f * m
+        val skin = floatArrayOf(0.96f, 0.78f, 0.62f)
+        val jersey = floatArrayOf(FIELD_TEAM.r, FIELD_TEAM.g, FIELD_TEAM.b)
+        val pants = floatArrayOf(0.93f, 0.93f, 0.95f)
+
         val bob = sin(frame.time * 2f) * 0.01f
         val hipY = 0.95f
         val shoulderY = 1.45f + bob
@@ -934,6 +946,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     companion object {
         var DEBUG = false
         const val TARGETS = 3
+        /** Points on ordinary targets (golden ones are worth 300); each has its own badge art. */
+        val TARGET_POINTS = intArrayOf(50, 100, 200)
         const val PITCH_FOV = 46f
         const val WAIT_SECONDS = 1.3f
         const val WINDUP_SECONDS = 1.1f

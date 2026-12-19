@@ -6,6 +6,7 @@ import com.openplay.engine.GameSettings
 import com.openplay.gl.GLES30
 import com.openplay.gl.GlProgram
 import com.openplay.gl.GlResources
+import com.openplay.gl.ImageRenderer
 import com.openplay.gl.SpriteBatch
 import com.openplay.gl.TextRenderer
 import com.openplay.pose.Joint
@@ -56,6 +57,13 @@ abstract class Screen(val id: String, val title: String, protected val settings:
     private val text = TextRenderer()
     private class Label(val s: String, val x: Float, val y: Float, val h: Float, val r: Float, val g: Float, val b: Float, val a: Float, val left: Boolean = false)
     private val labels = ArrayList<Label>()
+    private val art = ImageRenderer()
+    private class Img(
+        val at: Int, val name: String, val x: Float, val y: Float, val h: Float, val a: Float,
+        val angle: Float, val flip: Boolean, val r: Float, val g: Float, val b: Float, val flash: Float,
+    )
+    /** Art queued this frame, each drawn after the shapes that were added before it. */
+    private val imgs = ArrayList<Img>()
     private val overLabels = ArrayList<Label>()
 
     open fun onSurfaceCreated(gl: GlResources) {
@@ -63,6 +71,7 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         shapeProgram = gl.shaders.program("sprite.vert", "shape.frag")
         windowProgram = gl.shaders.program("camera_window.vert", "camera_window.frag")
         text.onSurfaceCreated(gl)
+        art.onSurfaceCreated(gl)
         shapes.onSurfaceCreated()
         overlay.onSurfaceCreated()
         val ids = IntArray(1)
@@ -133,6 +142,33 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         labels += Label(s, x, y, h, r, g, b, a, left = true)
     }
 
+    /** True if the art file `art/<name>.png` ships with the app. Call while drawing. */
+    protected fun hasImage(name: String) = art.has(name)
+
+    /** Width / height of an art file, or 0 if it doesn't ship. Call while drawing. */
+    protected fun imageAspect(name: String) = art.aspectOf(name)
+
+    /**
+     * Queues the art file [name] centred at ([x], [y]), [height] tall, over the shapes added so far
+     * and under those added later. Returns false (drawing nothing) if the file doesn't ship, so
+     * the caller can draw its own shapes instead.
+     */
+    protected fun image(
+        name: String, x: Float, y: Float, height: Float, a: Float = 1f, angle: Float = 0f, flip: Boolean = false,
+        r: Float = 1f, g: Float = 1f, b: Float = 1f, flash: Float = 0f,
+    ): Boolean {
+        if (!art.has(name)) return false
+        imgs += Img(shapes.count, name, x, y, height, a, angle, flip, r, g, b, flash)
+        return true
+    }
+
+    /** Queues art [name] to fill the screen (cropping its edges as needed). False if it doesn't ship. */
+    protected fun backdrop(name: String, a: Float = 1f): Boolean {
+        val ia = art.aspectOf(name)
+        if (ia <= 0f) return false
+        return image(name, aspect / 2f, 0.5f, maxOf(1f, aspect / ia), a)
+    }
+
     /** Width of a label in screen units. */
     protected fun labelWidth(s: String, h: Float) = text.width(s, h)
 
@@ -187,6 +223,7 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         overlay.begin()
         labels.clear()
         overLabels.clear()
+        imgs.clear()
         drawBackground()
         drawScreen()
         for (f in floaters) {
@@ -204,12 +241,27 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         shapeProgram.set1f("uAspect", aspect)
         shapeProgram.set2f("uOffset", 0f, 0f)
         shapeProgram.set1f("uTime", frame.time)
-        shapes.draw()
+        shapes.upload()
+        var drawn = 0
+        for (img in imgs) {
+            if (img.at > drawn) {
+                shapeProgram.use()
+                shapes.drawRange(drawn, img.at - drawn)
+                drawn = img.at
+            }
+            art.draw(img.name, img.x, img.y, img.h, aspect, img.a, img.angle, img.flip, img.r, img.g, img.b, img.flash)
+        }
+        shapeProgram.use()
+        shapes.drawRange(drawn, shapes.count - drawn)
         for (l in labels) drawLabel(l)
         if (settings.showCameraWindow && frame.input.cameraActive) drawCameraWindow()
         if (showCursor) drawCursor()
         shapeProgram.use()
         overlay.draw()
+        if (showCursor && frame.input.cursor.active) {
+            val c = frame.input.cursor
+            art.draw(CURSOR_ART, c.x, c.y, 0.075f, aspect, angle = if (c.left) 0.2f else -0.2f, flip = c.left)
+        }
         for (l in overLabels) drawLabel(l)
         GLES30.glDisable(GLES30.GL_BLEND)
     }
@@ -225,7 +277,9 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         if (!c.active) return
         val pulse = 0.85f + 0.15f * sin(frame.time * 5f)
         overlay.add(c.x, c.y, 0f, 0.055f, 1f, 0.95f, 0.6f, 0.5f * pulse, Shapes.GLOW.toFloat())
-        overlay.add(c.x, c.y, if (c.left) 0.2f else -0.2f, 0.032f, 1f, 0.95f, 0.85f, 1f, Shapes.HAND.toFloat(), if (c.left) 0f else 1f)
+        if (!art.has(CURSOR_ART)) {
+            overlay.add(c.x, c.y, if (c.left) 0.2f else -0.2f, 0.032f, 1f, 0.95f, 0.85f, 1f, Shapes.HAND.toFloat(), if (c.left) 0f else 1f)
+        }
         if (cursorProgress > 0f) {
             overlay.add(c.x, c.y, 0f, 0.05f, 1f, 1f, 1f, 0.3f, Shapes.RING.toFloat(), 0.12f)
             overlay.add(c.x, c.y, 0f, 0.05f, 0.4f, 1f, 0.5f, 1f, Shapes.PROGRESS.toFloat(), cursorProgress)
@@ -297,6 +351,8 @@ abstract class Screen(val id: String, val title: String, protected val settings:
     }
 
     companion object {
+        /** Art for the hand cursor, if it ships. */
+        const val CURSOR_ART = "hand_cursor"
         private val BONES = listOf(
             Joint.LEFT_SHOULDER to Joint.RIGHT_SHOULDER, Joint.LEFT_HIP to Joint.RIGHT_HIP,
             Joint.LEFT_SHOULDER to Joint.LEFT_HIP, Joint.RIGHT_SHOULDER to Joint.RIGHT_HIP,

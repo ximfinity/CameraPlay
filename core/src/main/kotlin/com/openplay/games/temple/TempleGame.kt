@@ -57,7 +57,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     private val gemWon = BooleanArray(Stage.entries.size)
 
     private lateinit var tune: Tuning
-    private lateinit var backdrop: GlProgram
+    private lateinit var sceneShader: GlProgram
 
     // River.
     /** 0 = start bank, 1 = across. */
@@ -136,7 +136,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun onSurfaceCreated(gl: GlResources) {
         super.onSurfaceCreated(gl)
-        backdrop = gl.shaders.program("fullscreen.vert", "temple.frag")
+        sceneShader = gl.shaders.program("fullscreen.vert", "temple.frag")
     }
 
     // --- Flow -------------------------------------------------------------------------------
@@ -511,14 +511,18 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun drawBackground() {
         val scene = if (phase == Phase.PLAYING) stage.ordinal else 3
-        backdrop.use()
-        backdrop.set1f("uTime", frame.time)
-        backdrop.set1f("uAspect", aspect)
-        backdrop.set1f("uScene", scene.toFloat())
-        backdrop.set1f("uClimb", climbShown * HOLD_GAP)
-        backdrop.set1f("uScroll", runScroll)
-        backdrop.set1f("uDoor", if (phase == Phase.PLAYING && stage == Stage.IDOL) door else 0f)
-        backdrop.set1f("uLean", shownLean * LANE_W)
+        // The statue room is still, so generated art can stand in for it (the moving scenes
+        // keep their drawn, scrolling backdrops so the player sees themselves go).
+        val doorOpening = phase == Phase.PLAYING && stage == Stage.IDOL && door > 0f
+        if (scene == 3 && !doorOpening && backdrop("bg_idol")) return
+        sceneShader.use()
+        sceneShader.set1f("uTime", frame.time)
+        sceneShader.set1f("uAspect", aspect)
+        sceneShader.set1f("uScene", scene.toFloat())
+        sceneShader.set1f("uClimb", climbShown * HOLD_GAP)
+        sceneShader.set1f("uScroll", runScroll)
+        sceneShader.set1f("uDoor", if (phase == Phase.PLAYING && stage == Stage.IDOL) door else 0f)
+        sceneShader.set1f("uLean", shownLean * LANE_W)
         gl.drawFullscreen()
     }
 
@@ -526,7 +530,15 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         if (phase != Phase.PLAYING) {
             // Title and game-over: the statue room with the finished golden monkey.
             drawPedestal()
-            for (i in 0 until 5) { val (x, y) = slotOf(i); drawPiece(i, x, y, 1f) }
+            val (_, baseY) = slotOf(0)
+            val (_, headY) = slotOf(4)
+            val top = headY + PIECE_ART_H[4] / 2f
+            val bottom = baseY - PIECE_ART_H[0] / 2f
+            val glow = 0.5f + 0.5f * sin(frame.time * 2f)
+            if (hasImage("idol_full")) shape(Shapes.GLOW, aspect * 0.52f, (top + bottom) / 2f, 0.25f, 1f, 0.85f, 0.3f, 0.3f + 0.2f * glow)
+            if (!image("idol_full", aspect * 0.52f, (top + bottom) / 2f, top - bottom)) {
+                for (i in 0 until 5) { val (x, y) = slotOf(i); drawPiece(i, x, y, 1f) }
+            }
             drawAvatar(EXPLORER, 0.9f)
             return
         }
@@ -598,11 +610,19 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
                     val x = cx + o.lane * LANE_W * s
                     val r = 0.11f * s
                     shape(Shapes.DISC, x + r * 0.2f, floorY + r * 0.15f, r * 1.05f, 0.18f, 0.14f, 0.1f, 0.35f * a)
+                    if (image("rock", x, floorY + r, r * 2.1f, a, angle = o.d * 25f)) continue
+                    shape(Shapes.DISC, x + r * 0.2f, floorY + r * 0.15f, r * 1.05f, 0.18f, 0.14f, 0.1f, 0.35f * a)
                     shape(Shapes.DISC, x, floorY + r, r, 0.55f, 0.5f, 0.45f, a)
                     shape(Shapes.DISC, x - r * 0.3f, floorY + r * 1.35f, r * 0.35f, 0.7f, 0.66f, 0.6f, a)
                 }
                 ObstacleKind.LOG -> {
                     val y = floorY + 0.34f * s
+                    val logAspect = imageAspect("log")
+                    if (logAspect > 0f) {
+                        image("log", cx, y, 1.2f * s / logAspect, a)
+                        if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.8f, 0.3f, a)
+                        continue
+                    }
                     capsule(cx - 0.55f * s, y, cx + 0.55f * s, y, 0.045f * s, 0.5f, 0.32f, 0.16f, a)
                     capsule(cx - 0.55f * s, y + 0.015f * s, cx + 0.55f * s, y + 0.015f * s, 0.015f * s, 0.65f, 0.45f, 0.25f, a)
                     if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.8f, 0.3f, a)
@@ -660,6 +680,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         val dark = if (ghost) floatArrayOf(0.9f, 0.9f, 0.9f) else floatArrayOf(0.78f, 0.52f, 0.12f)
         val light = if (ghost) floatArrayOf(1f, 1f, 1f) else floatArrayOf(1f, 0.92f, 0.6f)
         if (!ghost) shape(Shapes.GLOW, x, y, 0.07f, 1f, 0.8f, 0.3f, 0.25f * a)
+        if (image(PIECE_ART[i], x, y, PIECE_ART_H[i], a, flash = if (ghost) 0.85f else 0f)) return
         when (i) {
             0 -> { // base: a carved block
                 panel(x, y, 0.2f, 0.06f, 0.012f, dark[0], dark[1], dark[2], a, rim = 1f)
@@ -708,6 +729,9 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     private fun drawGem(x: Float, y: Float, s: Float, i: Int, on: Boolean) {
         val c = GEM_COLORS[i]
         if (on) shape(Shapes.GLOW, x, y, s * 2.5f, c[0], c[1], c[2], 0.5f)
+        val gemArt = if (on) image("gem", x, y, s * 2.8f, 1f, r = 0.5f + c[0] * 0.5f, g = 0.5f + c[1] * 0.5f, b = 0.5f + c[2] * 0.5f)
+            else image("gem", x, y, s * 2.8f, 0.6f, r = 0.3f, g = 0.3f, b = 0.35f)
+        if (gemArt) return
         shape(Shapes.ROUND_RECT, x, y, s, if (on) c[0] else 0.3f, if (on) c[1] else 0.3f, if (on) c[2] else 0.35f, 1f, p1 = 1f, p2 = 0.25f, angle = 0.785f)
     }
 
@@ -737,6 +761,9 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         const val DROP_RADIUS = 0.09f
         val SLOT_Y = floatArrayOf(0.32f, 0.385f, 0.46f, 0.48f, 0.57f)
         val PIECE_NAMES = listOf("base", "legs", "body", "arms", "head")
+        /** Generated art for each statue piece, and how tall it's drawn. */
+        val PIECE_ART = PIECE_NAMES.map { "idol_$it" }
+        val PIECE_ART_H = floatArrayOf(0.08f, 0.075f, 0.11f, 0.12f, 0.11f)
         private val GEM_COLORS = listOf(
             floatArrayOf(0.3f, 0.7f, 1f), floatArrayOf(0.4f, 1f, 0.5f), floatArrayOf(1f, 0.4f, 0.35f), floatArrayOf(1f, 0.85f, 0.25f),
         )

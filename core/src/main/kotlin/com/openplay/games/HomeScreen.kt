@@ -16,14 +16,14 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
     var chosen: String? = null
 
     private val buttons = games.map { HoverButton(HOLD_SECONDS) }
-    private lateinit var backdrop: GlProgram
+    private lateinit var menuShader: GlProgram
 
     override val showCursor get() = true
     override val smallCameraWindow get() = true
 
     override fun onSurfaceCreated(gl: GlResources) {
         super.onSurfaceCreated(gl)
-        backdrop = gl.shaders.program("fullscreen.vert", "menu.frag")
+        menuShader = gl.shaders.program("fullscreen.vert", "menu.frag")
     }
 
     override fun onShow() {
@@ -60,9 +60,14 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
     }
 
     override fun drawBackground() {
-        backdrop.use()
-        backdrop.set1f("uTime", frame.time)
-        backdrop.set1f("uAspect", aspect)
+        if (backdrop("bg_home")) {
+            // Dim the art a little so the tiles and words stand out.
+            panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.02f, 0.03f, 0.08f, 0.35f)
+            return
+        }
+        menuShader.use()
+        menuShader.set1f("uTime", frame.time)
+        menuShader.set1f("uAspect", aspect)
         gl.drawFullscreen()
     }
 
@@ -104,6 +109,7 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
     /** A picture for each game's tile. */
     private fun drawIcon(id: String, x: Float, y: Float, s: Float) {
         val t = frame.time
+        if (image("tile_$id", x, y + sin(t * 1.6f + id.length) * s * 0.04f, s * 2.4f)) return
         when (id) {
             "baseball" -> {
                 capsule(x - s * 0.9f, y - s * 0.55f, x + s * 0.35f, y + s * 0.7f, s * 0.13f, 0.85f, 0.62f, 0.35f, 1f, Shapes.BAT)

@@ -20,6 +20,7 @@ class GameRenderer(private val context: Context, val engine: GameEngine) : GLSur
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
         GLES30.backend = AndroidGlBackend
+        AndroidGlBackend.assets = context.assets
         engine.onSurfaceCreated { name -> context.assets.open("shaders/$name").bufferedReader().use { it.readText() } }
     }
 
