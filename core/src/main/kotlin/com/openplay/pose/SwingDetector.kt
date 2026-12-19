@@ -16,11 +16,13 @@ class HandSample(
     val dirX: Float,
     val dirY: Float,
     val scale: Float,
+    /** Hand height on the body: 0 = at the hips, 1 = at the shoulders. Sets how high the bat swings. */
+    val level: Float = 0.6f,
 ) {
     companion object {
-        fun toward(nanos: Long, x: Float, y: Float, dx: Float, dy: Float, scale: Float): HandSample {
+        fun toward(nanos: Long, x: Float, y: Float, dx: Float, dy: Float, scale: Float, level: Float = 0.6f): HandSample {
             val l = hypot(dx, dy)
-            return if (l < 1e-5f) HandSample(nanos, x, y, 1f, 0f, scale) else HandSample(nanos, x, y, dx / l, dy / l, scale)
+            return if (l < 1e-5f) HandSample(nanos, x, y, 1f, 0f, scale, level) else HandSample(nanos, x, y, dx / l, dy / l, scale, level)
         }
     }
 }

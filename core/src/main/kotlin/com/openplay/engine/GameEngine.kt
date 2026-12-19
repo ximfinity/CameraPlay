@@ -8,6 +8,7 @@ import com.openplay.gl.GlResources
 import com.openplay.gl.ShaderSource
 import com.openplay.pose.HandSample
 import com.openplay.pose.CameraImageSource
+import com.openplay.pose.PoseSmoother
 import com.openplay.pose.PoseSource
 
 /**
@@ -48,6 +49,8 @@ class GameEngine(
     private var ready = false
     private var failed = false
     private val touch = FloatArray(4)
+    private val smoother = PoseSmoother()
+    private var lastSmoothed: com.openplay.pose.BodyPose? = null
 
     /** Call on every new GL context. [shaders] reads a shader file by name. */
     fun onSurfaceCreated(shaders: (String) -> String) {
@@ -116,9 +119,12 @@ class GameEngine(
         input.newSamples.clear()
         val aspect = frame.aspect
 
-        val pose = poses.latest(now)
-        if (pose != null && pose.timestampNanos != lastPoseNanos) {
-            lastPoseNanos = pose.timestampNanos
+        val raw = poses.latest(now)
+        var pose = lastSmoothed
+        if (raw != null && raw.timestampNanos != lastPoseNanos) {
+            lastPoseNanos = raw.timestampNanos
+            pose = smoother.smooth(raw)
+            lastSmoothed = pose
             poseSeen = true
             val sample = input.body.update(pose, aspect)
             if (sample != null) {
@@ -127,7 +133,10 @@ class GameEngine(
             }
         }
         input.secondsSincePose = if (lastPoseNanos == 0L) 999f else (now - lastPoseNanos) / 1e9f
-        if (input.secondsSincePose > 1f) input.body.reset()
+        if (input.secondsSincePose > 1f) {
+            input.body.reset()
+            smoother.reset()
+        }
         input.pose = if (input.secondsSincePose < 0.5f) pose else null
         input.coach.update(input.pose, frame.dt)
         input.cameraImage = images.latest()
@@ -141,7 +150,7 @@ class GameEngine(
             input.fingerY = touch[1]
             // A finger is a bat handle: the bat points away from the batter's body (screen bottom middle).
             val scale = input.body.torsoOnScreen
-            input.newSamples += HandSample.toward(now, touch[0], touch[1], touch[0] - aspect / 2f, touch[1] - 0.05f, scale)
+            input.newSamples += HandSample.toward(now, touch[0], touch[1], touch[0] - aspect / 2f, touch[1] - 0.05f, scale, input.body.levelAt(touch[1]))
             input.usingTouch = true
         }
     }

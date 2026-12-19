@@ -162,57 +162,20 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         labels += Label(s, x, y, h, r, g, b, a)
     }
 
+    /** A label whose left edge is at [x]. */
+    protected fun labelLeft(s: String, x: Float, y: Float, h: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f, a: Float = 1f) {
+        labels += Label(s, x, y, h, r, g, b, a, left = true)
+    }
+
+    /** Width of a label in screen units. */
+    protected fun labelWidth(s: String, h: Float) = text.width(s, h)
+
     protected fun confetti(x: Float, y: Float, count: Int) {
         repeat(count) {
             val an = rng.nextFloat() * 6.283f
             val v = 0.2f + rng.nextFloat() * 0.6f
             val c = CONFETTI[rng.nextInt(CONFETTI.size)]
             confettiBits += Bit(x, y, cos(an) * v, sin(an) * v + 0.3f, 0f, c[0], c[1], c[2], rng.nextFloat() * 6f)
-        }
-    }
-
-    /**
-     * Draws the player as a glowing "ghost" skeleton where [com.openplay.pose.BodyMapper] put
-     * them, so they can see themselves holding the bat.
-     */
-    protected fun drawGhost(alpha: Float = 1f) {
-        val body = frame.input.body
-        if (!frame.input.hasBody || !settings.showSkeleton) return
-        val sx = body.sx
-        val sy = body.sy
-        val v = body.visible
-        val t = body.torsoOnScreen
-        val limb = t * 0.06f
-        val (r, g, b) = Triple(0.45f, 0.85f, 1f)
-        val al = 0.85f * alpha
-        fun bone(a: Joint, c: Joint, w: Float) {
-            if (v[a.ordinal] && v[c.ordinal]) capsule(sx[a.ordinal], sy[a.ordinal], sx[c.ordinal], sy[c.ordinal], w, r, g, b, al, Shapes.GLOW_CAPSULE)
-        }
-        // Torso: one broad stick from the neck to the hips, as wide as the shoulders.
-        val ls = Joint.LEFT_SHOULDER.ordinal
-        val rs = Joint.RIGHT_SHOULDER.ordinal
-        val lh = Joint.LEFT_HIP.ordinal
-        val rh = Joint.RIGHT_HIP.ordinal
-        if (v[ls] && v[rs]) {
-            val nx = (sx[ls] + sx[rs]) * 0.5f
-            val ny = (sy[ls] + sy[rs]) * 0.5f
-            val hx = if (v[lh] && v[rh]) (sx[lh] + sx[rh]) * 0.5f else nx
-            val hy = if (v[lh] && v[rh]) (sy[lh] + sy[rh]) * 0.5f else ny - t
-            val width = (hypot(sx[ls] - sx[rs], sy[ls] - sy[rs]) * 0.42f).coerceIn(t * 0.15f, t * 0.4f)
-            capsule(nx, ny - width * 0.3f, hx, hy + width * 0.3f, width, r, g, b, al * 0.8f, Shapes.GLOW_CAPSULE)
-        }
-        bone(Joint.LEFT_HIP, Joint.LEFT_KNEE, limb)
-        bone(Joint.LEFT_KNEE, Joint.LEFT_ANKLE, limb * 0.9f)
-        bone(Joint.RIGHT_HIP, Joint.RIGHT_KNEE, limb)
-        bone(Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE, limb * 0.9f)
-        bone(Joint.LEFT_SHOULDER, Joint.LEFT_ELBOW, limb * 0.9f)
-        bone(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, limb * 0.8f)
-        bone(Joint.RIGHT_SHOULDER, Joint.RIGHT_ELBOW, limb * 0.9f)
-        bone(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, limb * 0.8f)
-        val n = Joint.NOSE.ordinal
-        if (v[n]) shape(Shapes.GLOW_DISC, sx[n], sy[n] + t * 0.05f, t * 0.19f, r, g, b, al)
-        for (w in listOf(Joint.LEFT_WRIST, Joint.RIGHT_WRIST)) {
-            if (v[w.ordinal]) shape(Shapes.GLOW_DISC, sx[w.ordinal], sy[w.ordinal], limb * 1.5f, 1f, 1f, 1f, 0.8f * alpha)
         }
     }
 
@@ -323,7 +286,7 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
             Phase.PLAYING -> drawHud()
             Phase.OVER -> {
                 label(overMessage, aspect / 2f, 0.72f, 0.11f, 1f, 0.9f, 0.3f)
-                label("Score $score", aspect / 2f, 0.56f, 0.1f)
+                drawOverDetails()
                 if (newBest) label("NEW HIGH SCORE!", aspect / 2f, 0.43f, 0.07f, 0.5f, 1f, 0.6f)
                 else label("High score $best", aspect / 2f, 0.43f, 0.06f, 0.8f, 0.8f, 0.8f)
                 if (phaseTime > 2.5f) label("Raise both hands to play again", aspect / 2f, 0.3f, 0.05f, 0.8f, 0.9f, 1f, 0.6f + 0.4f * sin(phaseTime * 4f))
@@ -430,7 +393,13 @@ abstract class CameraGame(val id: String, val title: String, protected val setti
         }
     }
 
-    private fun drawHud() {
+    /** The final score on the game-over screen, under the message. */
+    protected open fun drawOverDetails() {
+        label("Score $score", aspect / 2f, 0.56f, 0.1f)
+    }
+
+    /** Score and status while playing (and during the countdown). */
+    protected open fun drawHud() {
         val bounce = 1f + scoreBounce * 0.35f
         label("Score $score", 0.2f, 0.93f, 0.065f * bounce, 1f, 1f, 1f)
         if (best > 0) label("Best $best", 0.2f, 0.86f, 0.04f, 0.8f, 0.8f, 0.8f, 0.8f)
@@ -501,10 +470,12 @@ object Shapes {
     const val BAT = 23
     /** Bullseye bonus target; p1 = pop progress 0..1, p2 = golden. */
     const val TARGET = 24
-    /** Glowing stick (the ghost skeleton). */
+    /** Glowing stick. */
     const val GLOW_CAPSULE = 25
     /** Glowing dot. */
     const val GLOW_DISC = 26
     /** Cartoon hand (open palm); p1 = 1 mirrors it. */
     const val HAND = 27
+    /** Rounded panel as wide as the sprite; p1 = half-height, p2 = corner radius (fractions of size), p3 = rim 0..1. */
+    const val ROUND_RECT = 28
 }

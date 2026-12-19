@@ -212,9 +212,9 @@ class MainActivity : AppCompatActivity() {
             restartCamera()
         }
 
-        skeletonSwitch.isChecked = settings.showSkeleton
-        skeletonSwitch.setOnCheckedChangeListener { _, checked ->
-            settings.showSkeleton = checked
+        twoPlayerSwitch.isChecked = settings.players == 2
+        twoPlayerSwitch.setOnCheckedChangeListener { _, checked ->
+            settings.players = if (checked) 2 else 1
             prefs.save(settings)
         }
         cameraWindowSwitch.isChecked = settings.showCameraWindow

@@ -18,6 +18,12 @@ object Field {
     /** The ball is drawn bigger than a real baseball (radius 3.7 cm) so it's easy to see on a TV. */
     const val BALL_RADIUS = 0.09f
     const val METERS_TO_FEET = 3.281f
+    /** Base paths: 60 ft (Little League). First base is at (BASE/√2, BASE/√2). */
+    const val BASE = 18.29f
+    /** Strike zone over the plate for a kid batter, in meters (ball edge counts). */
+    const val ZONE_HALF_WIDTH = 0.3f
+    const val ZONE_BOTTOM = 0.42f
+    const val ZONE_TOP = 1.1f
 
     /** Spray angle of a ground position in degrees: 0 = center field, negative = left field. */
     fun sprayDegrees(x: Float, z: Float) = Math.toDegrees(atan2(x, z).toDouble()).toFloat()
@@ -25,10 +31,24 @@ object Field {
     fun isFair(x: Float, z: Float) = z > 0f && kotlin.math.abs(sprayDegrees(x, z)) <= FOUL_ANGLE
 }
 
+/** The pitches the pitcher can throw. Speeds are multiples of the difficulty's base speed. */
+enum class PitchType(val label: String, val speedFactor: Float) {
+    /** Fast and straight, with a little backspin "rise". */
+    FASTBALL("Fastball", 1.25f),
+    /** Medium-fast with a sharp sideways break late, right at the plate. */
+    SLIDER("Slider", 1.05f),
+    /** Slower, with a big loopy drop and a sideways bend. */
+    CURVEBALL("Curveball", 0.85f),
+    /** A floater (a changeup): looks like a fastball, arrives much later. */
+    SLOWBALL("Slowball", 0.62f),
+}
+
 /**
- * A pitch: an analytic path from the release point to a spot over the plate, with gravity and an
- * optional sideways "curve" acceleration. Because it's closed-form, the ball's position is known
- * for any moment, including the past moment a (late-arriving) camera frame was captured.
+ * A pitch: an analytic path from the release point to a spot over the plate, with (arcade)
+ * gravity plus the pitch type's movement: extra drop or rise, and a sideways break that is
+ * either steady (curveball) or late (slider: the push grows over the flight). Because it's
+ * closed-form, the ball's position is known for any moment, including the past moment a
+ * late-arriving camera frame was captured.
  */
 class Pitch(
     val release: Vec3,
@@ -36,29 +56,39 @@ class Pitch(
     val plate: Vec3,
     /** Speed in m/s. */
     val speed: Float,
-    /** Sideways acceleration in m/s² (a curveball). */
+    /** Sideways acceleration in m/s² (average over the flight). */
     val curve: Float = 0f,
+    /** True for a late break (the sideways push ramps up from 0). */
+    val lateBreak: Boolean = false,
+    /** Extra vertical acceleration in m/s² (+ = rise, - = drop). */
+    val lift: Float = 0f,
+    val type: PitchType = PitchType.FASTBALL,
 ) {
     /** Seconds from release to the plate. */
     val timeToPlate: Float = release.distanceTo(plate) / speed
-    private val ax = curve
-    // Pitches float a little (arcade gravity) so slow pitches come in on a gentle arc, not a lob.
-    private val ay = -Field.GRAVITY * PITCH_GRAVITY
+    private val ay = -Field.GRAVITY * PITCH_GRAVITY + lift
     private val v0 = Vec3(
-        (plate.x - release.x - 0.5f * ax * timeToPlate * timeToPlate) / timeToPlate,
+        (plate.x - release.x - side(timeToPlate)) / timeToPlate,
         (plate.y - release.y - 0.5f * ay * timeToPlate * timeToPlate) / timeToPlate,
         (plate.z - release.z) / timeToPlate,
     )
 
+    /**
+     * Sideways displacement from the break alone after [t] seconds. A steady push [curve] moves
+     * the ball ½·c·t²; a late break ramps the push up as 2c·t/T (same average), moving it c·t³/(3T).
+     */
+    private fun side(t: Float) = if (lateBreak) curve * t * t * t / (3f * timeToPlate) else 0.5f * curve * t * t
+
     fun positionAt(t: Float, out: Vec3): Vec3 = out.set(
-        release.x + v0.x * t + 0.5f * ax * t * t,
+        release.x + v0.x * t + side(t),
         release.y + v0.y * t + 0.5f * ay * t * t,
         release.z + v0.z * t,
     )
 
-    fun velocityAt(t: Float, out: Vec3): Vec3 = out.set(v0.x + ax * t, v0.y + ay * t, v0.z)
-
     val mph get() = speed * 2.237f
+
+    /** True if it crosses the plate inside the strike zone. */
+    val isStrike get() = kotlin.math.abs(plate.x) <= Field.ZONE_HALF_WIDTH && plate.y in Field.ZONE_BOTTOM..Field.ZONE_TOP
 
     companion object {
         const val PITCH_GRAVITY = 0.35f

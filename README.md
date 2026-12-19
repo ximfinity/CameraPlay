@@ -13,29 +13,49 @@ sound) behind a small GL facade, with a thin Android shell for the camera, ML Ki
 | Title | Swing! |
 |---|---|
 | ![title](docs/screenshots/01_title.jpg) | ![swing](docs/screenshots/05_swing.jpg) |
-| **Following a long fly ball** | **Game over** |
-| ![flight](docs/screenshots/07_ball_deep.jpg) | ![over](docs/screenshots/09_game_over.jpg) |
+| **Count, runners and the scoreboard** | **Two players: who won** |
+| ![count](docs/screenshots/10_runners_and_count.jpg) | ![winner](docs/screenshots/13_two_player_winner.jpg) |
 
 *Screenshots are rendered from the real shaders in headless WebGL2 while a bot plays
 (`tools/render`, see below).*
 
-## The first game: Home Run Derby
+## The first game: Batter Up!
 
-A cartoon pitcher throws ten pitches. Hold your hands together like a bat and swing when the
-ball reaches you. Timing decides where it goes (early pulls it, late goes the other way), swing
-speed decides how far, and an upward swing lifts it. Bonus stars float over the outfield: hit a
-ball through one for +250 (golden stars +1000). Singles, doubles, triples and home runs score
-100 / 200 / 300 / 500+, with a bonus for hits in a row. High scores are kept per difficulty.
+A cartoon kid stands in the batter's box, beside the plate (on the left for a right-hander, on
+the right for a lefty, picked up from which way you swing), and swings when you swing: your hands
+crossing in front of your body is the bat crossing the plate, and how high you hold them is how
+high the bat goes. Tracking is smoothed with a One Euro filter, so the batter stands still when
+you do and still keeps up with a fast swing.
+
+The pitcher mixes four pitches, named on screen with their speed:
+
+| Pitch | Speed | Movement |
+|---|---|---|
+| Fastball | fastest | straight, with a little rise |
+| Slider | fast | breaks sideways late, right at the plate |
+| Curveball | slower | big drop and a bend away from the batter |
+| Slowball | slowest | a floater that comes in late |
+
+It plays like real baseball: pitches outside the zone that you let go are **balls** (four is a
+**walk**), and called strikes, misses and fouls are **strikes** (a foul can't be strike three).
+Three strikes and you're out, three outs and the turn is over (or after 12 batters, so a hot
+streak ends). Seven fielders chase every ball in play: fly balls they reach are caught, ground
+balls they get to in time are thrown to first. Everything else is a hit, and runners move around
+the bases.
+
+Scoring: single 100, double 200, triple 300, home run 400, plus **500 for every run** that
+crosses the plate. Bonus stars float over the outfield, worth 50 to 300 (golden stars are 300):
+hit a ball through one to collect it. The scoreboard at the top shows the score and runs, balls,
+strikes and outs, the runners on base and the pitch that's coming.
+
+**Two players**: turn on *Two players* in settings to take turns at bat. When player 1 has three
+outs, player 2 steps up (raise both hands when ready) and the game ends with the winner.
 
 | Difficulty | Ages | Pitches | To connect |
 |---|---|---|---|
-| Rookie | 5-7 | slow (≈23 mph), down the middle | timing only (±0.3 s); a closing ring shows when to swing |
-| All-Star | 8-10 | ≈27-34 mph, moves around the zone | timing (±0.2 s) **and** the bat must pass the ball |
-| Pro | 11+ | ≈34-45 mph, some curveballs | tighter timing (±0.14 s) and contact, no ring |
-
-The player sees themselves as a glowing skeleton standing at the plate, holding a bat. The
-skeleton is anchored to the plate and sized to the screen whatever the child's height or how far
-they stand, so a 5-year-old and an adult play on the same field.
+| Rookie | 5-7 | fastballs and slowballs, nearly all strikes | timing only (±0.3 s); a closing ring shows when to swing |
+| All-Star | 8-10 | adds curveballs, 3 in 4 are strikes | timing (±0.2 s) **and** the bat's height must meet the ball |
+| Pro | 11+ | all four pitches, more balls to lay off | tighter timing (±0.14 s) and height, no ring, quicker fielders |
 
 ## The camera window
 
@@ -72,7 +92,7 @@ settings (*Camera window with tips*).
 ```
 core/   Plain Kotlin, no Android: builds and tests on any JVM
   engine/   GameEngine (frame loop + input), settings, touch input
-  pose/     BodyPose, BodyMapper (pose -> on-screen "ghost"), SwingDetector, PoseCoach (where to stand)
+  pose/     BodyPose, PoseSmoother (One Euro), BodyMapper (pose -> screen), SwingDetector, PoseCoach (where to stand)
   three/    Vec3, Camera3D (projection shared with the ray-traced shaders)
   games/    CameraGame (attract -> countdown -> play -> game over), baseball/
   gl/       GLES 3.0 facade (from PhantomFloor), sprites, text
@@ -104,7 +124,7 @@ screenshots.
 
 ## More game ideas for 5-12 year olds
 
-The engine (pose -> ghost, swing/gesture detection, 3D projection, ray-traced backgrounds) is
+The engine (pose -> batter, swing/gesture detection, 3D projection, ray-traced backgrounds) is
 built to host more games. Good next candidates:
 
 - **Goalie**: dive and stretch to block soccer shots (hands and body as the save area).

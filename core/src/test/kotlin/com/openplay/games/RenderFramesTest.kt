@@ -56,4 +56,44 @@ class RenderFramesTest {
         h.capture("09_game_over")
         h.gl.write(File(out, "rookie.json"), h.width, h.height)
     }
+
+    /** Steps until [condition] holds or [maxSeconds] pass; true if it held. */
+    private fun Harness.reach(maxSeconds: Float, condition: () -> Boolean): Boolean {
+        var n = 0
+        while (!condition()) {
+            step()
+            if (++n > maxSeconds * 60f) return false
+        }
+        return true
+    }
+
+    /** Two players on All-Star: the scoreboard with a count and runners, a catch, the switch and the winner. */
+    @Test fun recordTwoPlayerFrames() {
+        assumeTrue("set -Drender.out to record frames", out != null)
+        val h = Harness(Difficulty.ALL_STAR)
+        h.settings.players = 2
+        h.bot.aimAtPitch = true
+        h.bot.jitter = 0.1f
+        val game = h.engine.game as BaseballGame
+        h.runUntil(10f) { game.phase == CameraGame.Phase.PLAYING }
+        if (h.reach(240f) { game.pitchState == BaseballGame.PitchState.PITCHED && game.rules.bases.any { it } && (game.rules.balls + game.rules.strikes) > 0 }) {
+            h.runSeconds(0.3f)
+            h.capture("10_runners_and_count")
+        }
+        if (h.reach(240f) { game.plan?.result == com.openplay.games.baseball.Fielding.Result.CATCH && game.pitchState == BaseballGame.PitchState.IN_PLAY }) {
+            val t = game.plan!!.time
+            h.reach(8f) { (game.batted?.time ?: 0f) > t - 0.25f }
+            h.capture("11_fielder_catch")
+        }
+        if (h.reach(400f) { game.pitchState == BaseballGame.PitchState.SWITCH }) {
+            h.runSeconds(2f)
+            h.capture("12_player_two_up")
+        }
+        if (h.reach(600f) { game.phase == CameraGame.Phase.OVER }) {
+            h.bot.raiseHandsToStart = false
+            h.runSeconds(3f)
+            h.capture("13_two_player_winner")
+        }
+        h.gl.write(File(out, "two_players.json"), h.width, h.height)
+    }
 }

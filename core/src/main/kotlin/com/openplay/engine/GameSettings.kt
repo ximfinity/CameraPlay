@@ -10,11 +10,10 @@ enum class Difficulty(val label: String, val ages: String) {
 /** Settings the phone's control panel changes while a game runs (read on the render thread). */
 class GameSettings {
     @Volatile var difficulty = Difficulty.ROOKIE
-    @Volatile var showSkeleton = true
     /** The small camera window with the tracked skeleton and "step back / come closer" tips. */
     @Volatile var showCameraWindow = true
-    /** Pitches per game. */
-    @Volatile var pitchesPerGame = 10
+    /** 1, or 2 to take turns at bat and see who scores more. */
+    @Volatile var players = 1
 }
 
 /** Where high scores are kept between runs (SharedPreferences on Android). */

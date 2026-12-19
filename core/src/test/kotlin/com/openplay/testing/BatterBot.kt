@@ -29,6 +29,16 @@ class BatterBot(
     var raiseHandsToStart: Boolean = true,
 ) : PoseSource, CameraImageSource {
 
+    /** Sets the swing height to meet each pitch (it knows where the pitch will cross). */
+    var aimAtPitch = false
+    /** Lets pitches outside the strike zone go by. */
+    var disciplined = false
+    /** Random timing error per swing (seconds, ±), like a real kid. */
+    var jitter = 0.07f
+    private val rng = kotlin.random.Random(7)
+    /** Swing level for the current pitch. */
+    private var level = handHeight
+
     /** >1 = standing closer to the camera (bigger in the picture), <1 = farther away. */
     var standScale = 1f
     /** Sideways offset in the picture (image widths). */
@@ -90,8 +100,12 @@ class BatterBot(
         val pitch = game.pitch
         if (swing && pitch != null && pitch !== lastPitch && game.pitchState == BaseballGame.PitchState.PITCHED) {
             lastPitch = pitch
-            swingStart = game.releaseNanos + ((pitch.timeToPlate + timingOffset - toMiddle) * 1e9f).toLong()
+            swingStart = if (disciplined && !pitch.isStrike) -1L
+            else game.releaseNanos + ((pitch.timeToPlate + timingOffset + (rng.nextFloat() * 2f - 1f) * jitter - toMiddle) * 1e9f).toLong()
+            // Bat height: hands level 0 = hips (0.35), 1 = shoulders (0.62); see HitJudge.batHeight.
+            level = if (aimAtPitch) 0.35f + (pitch.plate.y - 0.4f) / 0.55f * 0.27f else handHeight
         }
+        if (!aimAtPitch) level = handHeight
         // Poses are sampled at the camera rate and delivered late.
         val captureAt = nowNanos - latencyNanos
         if (captureAt - lastPoseAt >= (1e9f / poseHz).toLong()) {
@@ -116,7 +130,8 @@ class BatterBot(
         p[Joint.LEFT_ANKLE] = cx - 0.06f to 0.06f
         p[Joint.RIGHT_ANKLE] = cx + 0.06f to 0.06f
 
-        val wantsStart = raiseHandsToStart && game.phase.let { it == com.openplay.games.CameraGame.Phase.ATTRACT || it == com.openplay.games.CameraGame.Phase.OVER }
+        val wantsStart = raiseHandsToStart && (game.phase.let { it == com.openplay.games.CameraGame.Phase.ATTRACT || it == com.openplay.games.CameraGame.Phase.OVER } ||
+            game.phase == com.openplay.games.CameraGame.Phase.PLAYING && game.pitchState == BaseballGame.PitchState.SWITCH)
         val hands: Pair<Float, Float>
         val elbows: Pair<Float, Float>
         val side = if (rightHanded) 1f else -1f
@@ -133,16 +148,16 @@ class BatterBot(
                 // Hands sweep across the body on a shallow arc; the forearms lead them.
                 val k = s
                 val ang = (0.5f - k) * 2.4f // radians, + = batter's back side
-                hands = cx + side * sin(ang) * 0.16f to handHeight - (1f - cos(ang)) * 0.03f
-                elbows = cx + side * sin(ang) * 0.05f to handHeight - 0.02f
+                hands = cx + side * sin(ang) * 0.16f to level - (1f - cos(ang)) * 0.03f
+                elbows = cx + side * sin(ang) * 0.05f to level - 0.02f
             }
             else -> {
                 // Ready stance: hands back by the rear shoulder.
                 // Hands rest where the last swing finished, then slowly load back into the stance.
                 val u = if (s < 0f) (-s * SWING_SECONDS / 0.8f).coerceIn(0f, 1f) else 1f
                 val x = 0.15f + (-0.15f - 0.15f) * u
-                hands = cx + side * x to handHeight - 0.03f * (1f - cos(1.2f))
-                elbows = cx + side * 0.07f to handHeight - 0.02f
+                hands = cx + side * x to level - 0.03f * (1f - cos(1.2f))
+                elbows = cx + side * 0.07f to level - 0.02f
             }
         }
         p[Joint.LEFT_WRIST] = hands.first - 0.01f to hands.second

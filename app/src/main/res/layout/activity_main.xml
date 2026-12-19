@@ -151,10 +151,10 @@
             </com.google.android.material.chip.ChipGroup>
 
             <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/skeletonSwitch"
+                android:id="@+id/twoPlayerSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/show_skeleton" />
+                android:text="@string/two_players" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/cameraWindowSwitch"

@@ -104,8 +104,11 @@ class BodyMapper {
             sx[Joint.LEFT_SHOULDER.ordinal] * 0.5f + sx[Joint.RIGHT_SHOULDER.ordinal] * 0.5f to
                 sy[Joint.LEFT_SHOULDER.ordinal] * 0.5f + sy[Joint.RIGHT_SHOULDER.ordinal] * 0.5f
         }
-        return HandSample.toward(pose.timestampNanos, hx, hy, hx - bx, hy - by, torsoOnScreen)
+        return HandSample.toward(pose.timestampNanos, hx, hy, hx - bx, hy - by, torsoOnScreen, levelAt(hy))
     }
+
+    /** Height on the drawn body as a fraction of the torso: 0 = hips, 1 = shoulders. */
+    fun levelAt(screenY: Float) = (screenY - anchorY) / torsoOnScreen
 
     /** Both hands above the head: the "I'm ready" gesture. */
     fun handsUp(): Boolean {

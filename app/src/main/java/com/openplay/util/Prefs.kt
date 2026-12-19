@@ -27,14 +27,14 @@ class Prefs(context: Context) : ScoreStore {
 
     fun load(settings: GameSettings) {
         settings.difficulty = Difficulty.entries.firstOrNull { it.name == p.getString("difficulty", null) } ?: Difficulty.ROOKIE
-        settings.showSkeleton = p.getBoolean("skeleton", true)
+        settings.players = p.getInt("players", 1).coerceIn(1, 2)
         settings.showCameraWindow = p.getBoolean("cameraWindow", true)
     }
 
     fun save(settings: GameSettings) {
         p.edit()
             .putString("difficulty", settings.difficulty.name)
-            .putBoolean("skeleton", settings.showSkeleton)
+            .putInt("players", settings.players)
             .putBoolean("cameraWindow", settings.showCameraWindow)
             .apply()
     }

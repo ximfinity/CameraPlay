@@ -70,11 +70,11 @@ void main() {
         a = clamp(g, 0.0, 1.0) * 0.7;
         fragColor = vec4(col * g * vColor.a, a * vColor.a);
         return;
-    } else if (type == 20) {    // baseball: shaded sphere with red stitched seams; p1 = spin
+    } else if (type == 20) {    // optic-green ball with white stitched seams; p1 = spin
         a = fillD(r - 0.97);
         vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
         float light = 0.35 + 0.75 * max(dot(n, normalize(vec3(-0.4, 0.6, 0.7))), 0.0);
-        col = vec3(0.97, 0.95, 0.9) * light;
+        col = vec3(0.55, 0.92, 0.18) * light;
         // Two seam curves on the visible hemisphere, rotating with the spin.
         float s = vParams.y;
         vec2 q = rotate2(p, s);
@@ -82,7 +82,7 @@ void main() {
         float seam2 = abs(length(q - vec2(1.15, 0.0)) - 0.78);
         float seam = min(seam1, seam2);
         float stitch = step(0.5, fract(atan(q.y, q.x + sign(q.x) * 1.15) * 9.0));
-        col = mix(col, vec3(0.85, 0.12, 0.12) * light, (1.0 - smoothstep(0.03, 0.07, seam)) * (0.6 + 0.4 * stitch) * step(r, 0.95));
+        col = mix(col, vec3(1.0, 1.0, 0.97) * (0.4 + 0.7 * light), (1.0 - smoothstep(0.035, 0.075, seam)) * (0.65 + 0.35 * stitch) * step(r, 0.95));
         col += vec3(1.0) * exp(-dot(p - vec2(-0.35, 0.4), p - vec2(-0.35, 0.4)) * 14.0) * 0.35;
     } else if (type == 21) {    // solid capsule
         float t = vParams.y;
@@ -124,6 +124,12 @@ void main() {
         // Thin white outline so targets read against the sky.
         a = max(a, fillD(abs(r - 0.93) - 0.02) * (1.0 - pop) * 0.9);
         if (abs(r - 0.93) < 0.03) col = vec3(1.0);
+    } else if (type == 28) {    // rounded panel: full width, p1 = half-height, p2 = corner radius (fractions of size)
+        float d = sdBox(p, vec2(1.0, vParams.y), vParams.z);
+        a = fillD(d);
+        col *= 0.9 + 0.2 * (p.y / max(vParams.y, 1e-3));
+        // A lighter rim.
+        col = mix(col, min(col * 1.8 + 0.15, vec3(1.0)), (1.0 - smoothstep(0.0, AA * 3.0, abs(d + AA * 2.0))) * vParams.w);
     } else if (type == 27) {    // cartoon open hand; p1 = 1 mirrors
         vec2 q = p;
         if (vParams.y > 0.5) q.x = -q.x;
