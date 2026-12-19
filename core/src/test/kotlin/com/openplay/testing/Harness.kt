@@ -1,0 +1,69 @@
+package com.openplay.testing
+
+import com.openplay.audio.Ambience
+import com.openplay.audio.Sfx
+import com.openplay.audio.SoundOutput
+import com.openplay.engine.Difficulty
+import com.openplay.engine.GameEngine
+import com.openplay.engine.GameSettings
+import com.openplay.engine.ScoreStore
+import com.openplay.engine.TouchInput
+import com.openplay.gl.GLES30
+import java.io.File
+
+/** Counts the sounds a game plays. */
+class SoundLog : SoundOutput {
+    val played = ArrayList<Sfx>()
+    override fun play(sfx: Sfx, volume: Float, pan: Float) { played += sfx }
+    override fun setAmbience(ambience: Ambience) = Unit
+}
+
+/** Runs the real engine headlessly at a fixed frame rate with a [BatterBot] in front of the camera. */
+class Harness(difficulty: Difficulty = Difficulty.ROOKIE, val width: Int = 1280, val height: Int = 720) {
+    val gl = RecordingGl()
+    val sound = SoundLog()
+    val settings = GameSettings().apply { this.difficulty = difficulty }
+    lateinit var engine: GameEngine
+    val bot = BatterBot({ engine })
+    var now = 1_000_000_000L
+        private set
+
+    init {
+        GLES30.backend = gl
+        engine = GameEngine(sound, bot, TouchInput(), settings, ScoreStore.InMemory())
+        engine.onSurfaceCreated { name -> File(SHADERS, name).readText() }
+        engine.onSurfaceChanged(width, height)
+    }
+
+    fun step(frames: Int = 1) {
+        repeat(frames) {
+            now += FRAME_NANOS
+            engine.drawFrame(now)
+            engine.lastError?.let { throw AssertionError("Engine failed: $it") }
+        }
+    }
+
+    fun runSeconds(seconds: Float) = step((seconds * 60f).toInt())
+
+    /** Steps until [condition] holds, failing after [maxSeconds]. */
+    fun runUntil(maxSeconds: Float, condition: () -> Boolean) {
+        var n = 0
+        while (!condition()) {
+            step()
+            if (++n > maxSeconds * 60f) throw AssertionError("Condition not reached in $maxSeconds s")
+        }
+    }
+
+    fun capture(name: String) {
+        now += FRAME_NANOS
+        gl.beginCapture(name)
+        engine.drawFrame(now)
+        gl.endCapture(name)
+    }
+
+    companion object {
+        const val FRAME_NANOS = 16_666_667L
+        /** The shaders ship as Android assets; tests read the same files. */
+        val SHADERS = File("../app/src/main/assets/shaders")
+    }
+}

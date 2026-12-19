@@ -1,0 +1,143 @@
+package com.openplay.testing
+
+import com.openplay.gl.GLES30
+import com.openplay.gl.GlBackend
+import java.awt.Font
+import java.awt.image.BufferedImage
+import java.io.File
+import kotlin.math.ceil
+
+/**
+ * A GL backend for JVM tests. Without [capturing] it just hands out object ids, so games run
+ * headlessly. While capturing it also logs every call; `tools/render/replay.js` replays the log
+ * in headless Chromium's WebGL2 to render the frame as the phone would, real shaders and all.
+ *
+ * Calls that only matter for drawing (uniforms, draws, clears) are logged only in captured
+ * frames; calls that create or fill objects (shaders, textures, text) are always logged, so a
+ * captured frame can use anything made earlier.
+ */
+class RecordingGl : GlBackend {
+
+    var capturing = false
+    private val log = StringBuilder()
+    private var nextId = 1
+    private val uniformIds = HashMap<String, Int>()
+    private var ops = 0
+
+    private fun always(name: String, vararg args: Any?) = emit(name, args)
+    private fun drawing(name: String, vararg args: Any?) { if (capturing) emit(name, args) }
+
+    private fun emit(name: String, args: Array<out Any?>) {
+        log.append('[').append(json(name))
+        for (a in args) log.append(',').append(json(a))
+        log.append("],\n")
+        ops++
+    }
+
+    private fun json(v: Any?): String = when (v) {
+        null -> "null"
+        is String -> buildString {
+            append('"')
+            for (c in v) when (c) {
+                '"' -> append("\\\""); '\\' -> append("\\\\"); '\n' -> append("\\n"); '\t' -> append("\\t")
+                else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+            }
+            append('"')
+        }
+        is Boolean -> v.toString()
+        is Float -> if (v.isFinite()) v.toString() else "0"
+        is FloatArray -> v.joinToString(",", "[", "]") { if (it.isFinite()) it.toString() else "0" }
+        else -> v.toString()
+    }
+
+    /** Marks a frame to render; call before the engine draws it. */
+    fun beginCapture(name: String) {
+        capturing = true
+        always("frame", name)
+    }
+
+    fun endCapture(name: String) {
+        always("capture", name)
+        capturing = false
+    }
+
+    fun write(file: File, width: Int, height: Int) {
+        file.parentFile.mkdirs()
+        file.writeText("{\"width\":$width,\"height\":$height,\"ops\":[\n" + log.toString().trimEnd(',', '\n') + "\n]}\n")
+    }
+
+    private fun id() = nextId++
+
+    override fun enable(cap: Int) = drawing("enable", cap)
+    override fun disable(cap: Int) = drawing("disable", cap)
+    override fun blendFunc(src: Int, dst: Int) = drawing("blendFunc", src, dst)
+    override fun blendEquation(mode: Int) = drawing("blendEquation", mode)
+    override fun clearColor(r: Float, g: Float, b: Float, a: Float) = always("clearColor", r, g, b, a)
+    override fun clear(mask: Int) = drawing("clear", mask)
+    override fun viewport(x: Int, y: Int, w: Int, h: Int) = drawing("viewport", x, y, w, h)
+    override fun getString(name: Int): String = if (name == GLES30.GL_VERSION) "OpenGL ES 3.0 (recording)" else ""
+    override fun getInteger(pname: Int) = 0
+
+    override fun createShader(type: Int) = id().also { always("createShader", it, type) }
+    override fun shaderSource(shader: Int, source: String) = always("shaderSource", shader, source)
+    override fun compileShader(shader: Int) = always("compileShader", shader)
+    override fun getShaderParameter(shader: Int, pname: Int) = 1
+    override fun getShaderInfoLog(shader: Int) = ""
+    override fun deleteShader(shader: Int) = Unit
+    override fun createProgram() = id().also { always("createProgram", it) }
+    override fun attachShader(program: Int, shader: Int) = always("attachShader", program, shader)
+    override fun linkProgram(program: Int) = always("linkProgram", program)
+    override fun getProgramParameter(program: Int, pname: Int) = 1
+    override fun getProgramInfoLog(program: Int) = ""
+    override fun deleteProgram(program: Int) = Unit
+    override fun useProgram(program: Int) = drawing("useProgram", program)
+    override fun getUniformLocation(program: Int, name: String): Int =
+        uniformIds.getOrPut("$program/$name") { id().also { always("getUniformLocation", it, program, name) } }
+    override fun uniform1f(l: Int, x: Float) = drawing("uniform1f", l, x)
+    override fun uniform2f(l: Int, x: Float, y: Float) = drawing("uniform2f", l, x, y)
+    override fun uniform3f(l: Int, x: Float, y: Float, z: Float) = drawing("uniform3f", l, x, y, z)
+    override fun uniform4f(l: Int, x: Float, y: Float, z: Float, w: Float) = drawing("uniform4f", l, x, y, z, w)
+    override fun uniform1i(l: Int, x: Int) = drawing("uniform1i", l, x)
+    override fun uniform4fv(l: Int, count: Int, v: FloatArray, offset: Int) = drawing("uniform4fv", l, v.copyOfRange(offset, offset + count * 4))
+    override fun uniformMatrix3fv(l: Int, count: Int, transpose: Boolean, v: FloatArray, offset: Int) =
+        drawing("uniformMatrix3fv", l, v.copyOfRange(offset, offset + count * 9))
+
+    override fun createBuffer() = id().also { always("createBuffer", it) }
+    override fun bindBuffer(target: Int, buffer: Int) = always("bindBuffer", target, buffer)
+    override fun bufferData(target: Int, sizeBytes: Int, usage: Int) = always("bufferData", target, sizeBytes, usage)
+    override fun bufferSubData(target: Int, offsetBytes: Int, data: FloatArray, count: Int) =
+        drawing("bufferSubData", target, offsetBytes, data.copyOf(count))
+    override fun createVertexArray() = id().also { always("createVertexArray", it) }
+    override fun bindVertexArray(vao: Int) = always("bindVertexArray", vao)
+    override fun enableVertexAttribArray(index: Int) = always("enableVertexAttribArray", index)
+    override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
+        always("vertexAttribPointer", index, size, type, normalized, stride, offset)
+    override fun vertexAttribDivisor(index: Int, divisor: Int) = always("vertexAttribDivisor", index, divisor)
+    override fun drawArrays(mode: Int, first: Int, count: Int) = drawing("drawArrays", mode, first, count)
+    override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) =
+        drawing("drawArraysInstanced", mode, first, count, instances)
+
+    override fun createTexture() = id().also { always("createTexture", it) }
+    override fun deleteTexture(texture: Int) = always("deleteTexture", texture)
+    override fun bindTexture(target: Int, texture: Int) = always("bindTexture", target, texture)
+    override fun activeTexture(unit: Int) = always("activeTexture", unit)
+    override fun texParameteri(target: Int, pname: Int, value: Int) = always("texParameteri", target, pname, value)
+    override fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int) =
+        always("texImage2D", target, level, internalFormat, w, h, format, type)
+    override fun createFramebuffer() = id().also { always("createFramebuffer", it) }
+    override fun deleteFramebuffer(fbo: Int) = always("deleteFramebuffer", fbo)
+    override fun bindFramebuffer(target: Int, fbo: Int) = always("bindFramebuffer", target, fbo)
+    override fun framebufferTexture2D(target: Int, attachment: Int, texTarget: Int, texture: Int, level: Int) =
+        always("framebufferTexture2D", target, attachment, texTarget, texture, level)
+    override fun checkFramebufferStatus(target: Int) = GLES30.GL_FRAMEBUFFER_COMPLETE
+
+    private val metrics = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().apply {
+        font = Font(Font.SANS_SERIF, Font.BOLD, 96)
+    }.fontMetrics
+
+    override fun uploadText(text: String): Float {
+        val w = (ceil(metrics.stringWidth(text).toDouble()).toInt() + 32).coerceAtLeast(1)
+        always("uploadText", text, w)
+        return w / 128f
+    }
+}

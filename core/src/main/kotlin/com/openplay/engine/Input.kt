@@ -1,0 +1,57 @@
+package com.openplay.engine
+
+import com.openplay.pose.BodyMapper
+import com.openplay.pose.HandSample
+import com.openplay.pose.SwingDetector
+
+/**
+ * Finger input from the phone screen, in screen units. Written by the UI thread, read by the
+ * render thread. A finger dragged across the screen swings the bat, so the games can be played
+ * (and tested) without the camera; a quick tap is a "press".
+ */
+class TouchInput {
+    private val lock = Any()
+    private var down = false
+    private var x = 0f
+    private var y = 0f
+    private var moved = false
+    private var taps = 0
+
+    fun onDown(x: Float, y: Float) = synchronized(lock) { down = true; this.x = x; this.y = y; moved = true }
+    fun onMove(x: Float, y: Float) = synchronized(lock) { if (down) { this.x = x; this.y = y; moved = true } }
+    fun onUp() = synchronized(lock) { down = false }
+    fun onTap() = synchronized(lock) { taps++ }
+
+    /** Render thread: (isDown, x, y, movedSinceLastPoll, tapsSinceLastPoll). */
+    internal fun poll(out: FloatArray): Boolean = synchronized(lock) {
+        out[0] = x; out[1] = y; out[2] = if (moved) 1f else 0f; out[3] = taps.toFloat()
+        moved = false
+        taps = 0
+        down
+    }
+}
+
+/** Everything the player did this frame, already in screen units. */
+class PlayerInput {
+    val body = BodyMapper()
+    val swings = SwingDetector()
+    /** Hand samples that arrived this frame (camera or finger), oldest first. */
+    val newSamples = ArrayList<HandSample>(4)
+    var fingerDown = false
+        internal set
+    var fingerX = 0f
+        internal set
+    var fingerY = 0f
+        internal set
+    /** Taps on the screen since the last frame. */
+    var taps = 0
+        internal set
+    /** Seconds since a camera pose was last seen (large if never). */
+    var secondsSincePose = 999f
+        internal set
+    /** True while the latest hand samples come from the finger rather than the camera. */
+    var usingTouch = false
+        internal set
+
+    val hasBody get() = body.hasBody && secondsSincePose < 0.5f
+}

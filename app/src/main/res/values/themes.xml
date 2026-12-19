@@ -1,0 +1,13 @@
+<resources>
+    <style name="Theme.OpenPlay" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FFD54F</item>
+        <item name="colorOnPrimary">#3A2A00</item>
+        <item name="colorSecondary">#64B5F6</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

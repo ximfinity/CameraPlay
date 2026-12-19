@@ -1,0 +1,100 @@
+# OpenPlay ⚾
+
+Camera-tracked active games for kids aged 5 to 12, running on an Android phone and shown on the
+TV. The phone sits by the TV with its camera facing the room; ML Kit pose detection follows the
+player's whole body, and the game reacts to real swings, jumps and reaches. Nothing is filmed or
+stored: camera frames are turned into a stick-figure pose on the phone and thrown away.
+
+Built on the same engine ideas as [PhantomFloor](https://github.com/ximfinity/expert-tribble):
+a platform-independent Kotlin core (frame loop, games, procedural GLSL shaders, synthesized
+sound) behind a small GL facade, with a thin Android shell for the camera, ML Kit and output.
+
+| Title | Swing! |
+|---|---|
+| ![title](docs/screenshots/01_title.jpg) | ![swing](docs/screenshots/05_swing.jpg) |
+| **Following a long fly ball** | **Game over** |
+| ![flight](docs/screenshots/07_ball_deep.jpg) | ![over](docs/screenshots/09_game_over.jpg) |
+
+*Screenshots are rendered from the real shaders in headless WebGL2 while a bot plays
+(`tools/render`, see below).*
+
+## The first game: Home Run Derby
+
+A cartoon pitcher throws ten pitches. Hold your hands together like a bat and swing when the
+ball reaches you. Timing decides where it goes (early pulls it, late goes the other way), swing
+speed decides how far, and an upward swing lifts it. Bonus stars float over the outfield: hit a
+ball through one for +250 (golden stars +1000). Singles, doubles, triples and home runs score
+100 / 200 / 300 / 500+, with a bonus for hits in a row. High scores are kept per difficulty.
+
+| Difficulty | Ages | Pitches | To connect |
+|---|---|---|---|
+| Rookie | 5-7 | slow (≈23 mph), down the middle | timing only (±0.3 s); a closing ring shows when to swing |
+| All-Star | 8-10 | ≈27-34 mph, moves around the zone | timing (±0.2 s) **and** the bat must pass the ball |
+| Pro | 11+ | ≈34-45 mph, some curveballs | tighter timing (±0.14 s) and contact, no ring |
+
+The player sees themselves as a glowing skeleton standing at the plate, holding a bat. The
+skeleton is anchored to the plate and sized to the screen whatever the child's height or how far
+they stand, so a 5-year-old and an adult play on the same field.
+
+## Setup
+
+1. Install the APK on an Android 8+ phone (from the latest **Build APK** workflow run's artifacts
+   for now).
+2. Put the game on the TV, either way works:
+   - **Screen mirroring**: Screen Cast / Smart View / Screen Mirroring to the TV or a Chromecast.
+   - **Second screen**: an HDMI (USB-C) adapter, or a wireless display Android presents to. The
+     game then plays on the TV and the phone becomes the remote (tap it to start).
+3. Prop the phone below or beside the TV, camera facing the room, 2-3 m (7-10 ft) from the
+   player, so the whole body is in view. The front camera is the default; the back camera can be
+   picked in settings (the gear, top right).
+4. Raise both hands to start. No camera? Drag a finger across the screen to swing.
+
+## Project layout
+
+```
+core/   Plain Kotlin, no Android: builds and tests on any JVM
+  engine/   GameEngine (frame loop + input), settings, touch input
+  pose/     BodyPose, BodyMapper (pose -> on-screen "ghost"), SwingDetector
+  three/    Vec3, Camera3D (projection shared with the ray-traced shaders)
+  games/    CameraGame (attract -> countdown -> play -> game over), baseball/
+  gl/       GLES 3.0 facade (from PhantomFloor), sprites, text
+  audio/    Real-time synthesizer and sound effects (from PhantomFloor), crowd ambience
+app/    Android: CameraX + ML Kit pose, GLSurfaceView, TV presentation, settings, AudioTrack
+  src/main/assets/shaders/   ballpark.frag (sky, stands, crowd, fence, diamond), shape.frag, ...
+tools/render/replay.js       Replays recorded GL calls in headless Chromium -> PNG
+```
+
+## Building and testing
+
+```bash
+./gradlew :core:test assembleDebug        # game tests + the APK (needs the Android SDK)
+CORE_ONLY=1 ./gradlew :core:test          # just the game, on any machine with a JDK
+```
+
+The core tests include bot playtests: a scripted batter feeds ML Kit-style poses (at camera
+frame rate, with realistic latency) through the real engine and plays whole games at every
+difficulty. To render screenshots of a bot's game with the real shaders:
+
+```bash
+./gradlew :core:test --tests '*RenderFrames*' -Drender.out=$PWD/render-out
+npm install --no-save playwright && npx playwright install chromium
+node tools/render/replay.js render-out render-out/png
+```
+
+CI (`.github/workflows/build.yml`) does all of this on every push and uploads the APK and the
+screenshots.
+
+## More game ideas for 5-12 year olds
+
+The engine (pose -> ghost, swing/gesture detection, 3D projection, ray-traced backgrounds) is
+built to host more games. Good next candidates:
+
+- **Goalie**: dive and stretch to block soccer shots (hands and body as the save area).
+- **Bubble Pop / Fruit Ninja-style slicing**: swipe hands through floating objects; great for the
+  youngest players.
+- **Jump the Rope / Hurdles**: jump detection from hip height; a runner on a track.
+- **Hoops**: a basketball shooting motion; arc and power from the arm.
+- **Mirror Dance / Freeze Dance**: match the pose on screen, freeze when the music stops.
+- **Wall Dodge (Hole in the Wall)**: fit your body through the cut-out in an approaching wall.
+- **Simon Says / Body Spelling**: follow body-shape prompts; letters and numbers for early readers.
+- **Tennis / Ping-pong**: rallies against a friendly robot, reusing the bat swing.

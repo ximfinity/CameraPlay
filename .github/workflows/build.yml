@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run game tests and build the debug APK
+        run: ./gradlew :core:test assembleDebug --console=plain
+
+      - name: Render game screenshots (real shaders, headless Chrome)
+        run: |
+          ./gradlew :core:test --tests '*RenderFrames*' -Drender.out=$PWD/render-out --console=plain
+          npm install --no-save --no-audit --no-fund playwright@1.47.2
+          npx playwright install --with-deps chromium
+          node tools/render/replay.js render-out render-out/png
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenPlay-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: render-out/png
+          retention-days: 14
