@@ -165,7 +165,12 @@ class RecordingGl(
         drawing("drawArraysInstanced", mode, first, count, instances)
 
     override fun createTexture() = id().also { always("createTexture", it) }
-    override fun deleteTexture(texture: Int) = always("deleteTexture", texture)
+    override fun deleteTexture(texture: Int) {
+        // Like GL: deleting the bound texture unbinds it.
+        if (texture == boundTexture) boundTexture = 0
+        pictures.remove(texture)
+        always("deleteTexture", texture)
+    }
     override fun bindTexture(target: Int, texture: Int) {
         boundTexture = texture
         always("bindTexture", target, texture)
