@@ -446,7 +446,11 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     /** Where piece [i] sits on the statue once placed. */
-    fun slotOf(i: Int): Pair<Float, Float> = aspect * 0.52f to SLOT_Y[i]
+    fun slotOf(i: Int): Pair<Float, Float> =
+        if (artRoom) aspect * ART_PEDESTAL_X to SLOT_Y[i] + ART_PEDESTAL_LIFT else aspect * 0.52f to SLOT_Y[i]
+
+    /** True once the generated statue-room art is showing: the statue stands on its pedestal. */
+    private var artRoom = false
 
     private fun updateIdol(dt: Float) {
         val c = frame.input.cursor
@@ -513,8 +517,17 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         val scene = if (phase == Phase.PLAYING) stage.ordinal else 3
         // The statue room is still, so generated art can stand in for it (the moving scenes
         // keep their drawn, scrolling backdrops so the player sees themselves go).
-        val doorOpening = phase == Phase.PLAYING && stage == Stage.IDOL && door > 0f
-        if (scene == 3 && !doorOpening && backdrop("bg_idol")) return
+        if (scene == 3 && backdrop("bg_idol")) {
+            artRoom = true
+            panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.03f, 0.02f, 0f, 0.25f) // a little darker, so words read
+            val opening = if (phase == Phase.PLAYING && stage == Stage.IDOL) door else 0f
+            if (opening > 0f) {
+                // The treasure door: golden light pours out behind the statue.
+                shape(Shapes.GLOW, aspect * 0.5f, 0.62f, 0.25f + opening * 0.9f, 1f, 0.85f, 0.35f, 0.75f * opening)
+                shape(Shapes.GLOW, aspect * 0.5f, 0.62f, 0.1f + opening * 0.35f, 1f, 1f, 0.85f, opening)
+            }
+            return
+        }
         sceneShader.use()
         sceneShader.set1f("uTime", frame.time)
         sceneShader.set1f("uAspect", aspect)
@@ -666,6 +679,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     private fun drawPedestal() {
+        if (artRoom) return // the room art has its own
         val x = aspect * 0.52f
         panel(x, 0.2f, 0.26f, 0.1f, 0.015f, 0.45f, 0.42f, 0.38f, 1f, rim = 1f)
         panel(x, 0.27f, 0.3f, 0.03f, 0.01f, 0.55f, 0.52f, 0.46f, 1f)
@@ -763,6 +777,9 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         val PIECE_NAMES = listOf("base", "legs", "body", "arms", "head")
         /** Generated art for each statue piece, and how tall it's drawn. */
         val PIECE_ART = PIECE_NAMES.map { "idol_$it" }
+        /** Where the pedestal is in the statue-room art (`bg_idol`), as a share of the width, and how much higher than the drawn one. */
+        const val ART_PEDESTAL_X = 0.505f
+        const val ART_PEDESTAL_LIFT = 0.08f
         val PIECE_ART_H = floatArrayOf(0.08f, 0.075f, 0.11f, 0.12f, 0.11f)
         private val GEM_COLORS = listOf(
             floatArrayOf(0.3f, 0.7f, 1f), floatArrayOf(0.4f, 1f, 0.5f), floatArrayOf(1f, 0.4f, 0.35f), floatArrayOf(1f, 0.85f, 0.25f),

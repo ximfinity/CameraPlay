@@ -52,6 +52,8 @@ Bubbles drift up over a sunny meadow: pop them with your hands. Rainbow bubbles 
 golden star bubbles 100, and quick pops in a row build a combo. One minute per round; a great
 first game for the youngest players.
 
+![bubble pop](docs/screenshots/27_bubble_pop.jpg)
+
 ## Batter Up!
 
 A cartoon kid stands in the batter's box, beside the plate (on the left for a right-hander, on
@@ -92,9 +94,9 @@ outs, player 2 steps up (raise both hands when ready) and the game ends with the
 
 ## Game art
 
-Everything is drawn in code by default. Generated cartoon art can replace parts of it: drop a
-PNG named as below into `app/src/main/assets/art/` and the game uses it, and a missing file
-keeps the drawn look. Sprites need transparent backgrounds; backdrops are 16:9 and fill the
+The cartoon art in `app/src/main/assets/art/` was generated with Arcads (Nano Banana) and
+compressed to 256-colour PNGs (about 2.4 MB in all). To change a picture, replace the PNG with the
+same name. Delete a file and the game goes back to drawing that piece in code. Sprites need transparent backgrounds; backdrops are 16:9 and fill the
 screen.
 
 | file | where |

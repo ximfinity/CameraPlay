@@ -148,7 +148,10 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun drawBackground() {
-        if (backdrop("bg_meadow")) return
+        if (backdrop("bg_meadow")) {
+            panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.05f, 0.08f, 0.2f, 0.15f) // soften, so bubbles and words stand out
+            return
+        }
         sceneShader.use()
         sceneShader.set1f("uTime", frame.time)
         sceneShader.set1f("uAspect", aspect)
