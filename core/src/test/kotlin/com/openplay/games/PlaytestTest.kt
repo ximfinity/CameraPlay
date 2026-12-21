@@ -13,7 +13,7 @@ class PlaytestTest {
 
     private fun playGame(difficulty: Difficulty, players: Int = 1, configure: Harness.() -> Unit = {}): Pair<Harness, BaseballGame> {
         val h = Harness(difficulty)
-        h.settings.players = players
+        h.settings.of("baseball").players = players
         h.configure()
         val game = h.engine.game as BaseballGame
         h.runUntil(10f) { game.phase == CameraGame.Phase.PLAYING }

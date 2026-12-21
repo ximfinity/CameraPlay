@@ -28,7 +28,7 @@ class Harness(
 ) {
     val gl = RecordingGl()
     val sound = SoundLog()
-    val settings = GameSettings().apply { this.difficulty = difficulty }
+    val settings = GameSettings()
     lateinit var engine: GameEngine
     val bot = BatterBot({ engine })
     val explorer = ExplorerBot()
@@ -40,6 +40,7 @@ class Harness(
 
     init {
         GLES30.backend = gl
+        for (id in GAME_IDS) settings.of(id).difficulty = difficulty
         engine = GameEngine(
             sound,
             { now -> if (useExplorer) explorer.latest(now) else bot.latest(now) },
@@ -80,6 +81,8 @@ class Harness(
 
     companion object {
         const val FRAME_NANOS = 16_666_667L
+        /** Every game, so a difficulty given to the harness applies to all of them. */
+        val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf")
         /** The shaders ship as Android assets; tests read the same files. */
         val SHADERS = File("../app/src/main/assets/shaders")
     }

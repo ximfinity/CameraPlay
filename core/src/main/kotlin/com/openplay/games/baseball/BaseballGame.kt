@@ -39,6 +39,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         "Three strikes, you're out! Every run is 500 points."
     override val ambience = Ambience.BALLPARK
     override val tagline = "Swing to hit home runs"
+    override val offersTwoPlayers = true
+    override val offersHandedness = true
 
     enum class PitchState { WAITING, WINDUP, PITCHED, IN_PLAY, RESULT, SWITCH }
 
@@ -71,9 +73,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     private var resultCalled = false
     private var callTime = 0f
     private var fielded = false
-    /** The batter's handedness, learned from which way they swing. */
-    var rightHanded = true
-        private set
+    /** The batter's stance: right-handed unless the control panel says left-handed. */
+    val rightHanded get() = !settings.of(id).leftHanded
     private val side get() = if (rightHanded) 1f else -1f
 
     private lateinit var config: BaseballConfig
@@ -125,7 +126,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun startRound() {
         config = BaseballConfig.of(difficulty)
-        rules = BaseballRules(settings.players)
+        rules = BaseballRules(settings.of(id).players)
         pitchesThrown = 0
         targetsPopped = 0
         contacts = 0
@@ -302,7 +303,6 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
      * on its way, that's the swing: judge it against the ball.
      */
     private fun onCrossing(swing: Swing, prev: HandSample, cur: HandSample, k: Float) {
-        if (abs(cur.x - prev.x) > 1e-4f) rightHanded = cur.x < prev.x
         if (phase != Phase.PLAYING || pitchState != PitchState.PITCHED || resultCalled || swungThisPitch) return
         val p = pitch ?: return
         val crossNanos = prev.nanos + ((cur.nanos - prev.nanos) * k).toLong()

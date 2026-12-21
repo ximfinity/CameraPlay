@@ -26,7 +26,7 @@ cursor follows it (your arm's reach covers the whole TV), then **hold it over a 
 ring fills. Every game's title screen has a **Home** button in the corner that works the same way,
 and the phone's Back button also returns to the menu. On the phone itself, tapping works too.
 
-![home](docs/screenshots/20_home_choosing.jpg)
+![home](docs/screenshots/28_home_six_games.jpg)
 
 ## Temple Quest
 
@@ -54,10 +54,42 @@ first game for the youngest players.
 
 ![bubble pop](docs/screenshots/27_bubble_pop.jpg)
 
+## Hoop Shot
+
+Hold the ball at your chest, then **push both hands up toward the hoop** to shoot. How fast the
+hands go up sets the distance (too soft falls short, too hard bangs off the board) and where they
+point sets left and right. A basket is 100, a swish 150, and baskets in a row build a streak. On
+All-Star and Pro the hoop slides from side to side. One minute per round.
+
+## Fruit Chop
+
+Fruit flies up from below: **swipe your hands fast** to chop it in half. Melons are worth more,
+the golden fruit the most, and chopping several with one swipe is a combo. Prickly cactus balls
+get tossed up too: chop one and it costs points. One minute per round.
+
+## Mini Golf
+
+Six little holes seen from above, with walls to go round and sliding gates. **Hold your hands
+together low** like a putter, **lean** left or right to turn the aim arrow, **swing back** (further
+back hits harder) and **swing through** to putt. A hole in one is 500, a birdie 300, par 200.
+Rookies play four holes with a bigger cup and the aim nudged toward it.
+
+| Hoop Shot | Fruit Chop | Mini Golf |
+|---|---|---|
+| ![hoops](docs/screenshots/32_hoops_basket.jpg) | ![fruit](docs/screenshots/33_fruit_chop.jpg) | ![golf](docs/screenshots/34_golf_backswing.jpg) |
+
+## Settings for each game
+
+The gear (top right) opens the settings. Under **Game settings**, pick a game, then set its own
+difficulty and options: each game remembers its own (Batter Up! adds two players and a
+left-handed batter). The panel opens on the game being played. Camera, mirror, sound and the
+camera window apply to every game.
+
 ## Batter Up!
 
 A cartoon kid stands in the batter's box, beside the plate (on the left for a right-hander, on
-the right for a lefty, picked up from which way you swing), and swings when you swing: your hands
+the right for a lefty: the stance is right-handed unless **Left-handed batter** is switched on in
+Batter Up!'s settings), and swings when you swing: your hands
 crossing in front of your body is the bat crossing the plate, and how high you hold them is how
 high the bat goes. Tracking is smoothed with a One Euro filter, so the batter stands still when
 you do and still keeps up with a fast swing.
@@ -182,7 +214,6 @@ built to host more games. Good next candidates:
 
 - **Goalie**: dive and stretch to block soccer shots (hands and body as the save area).
 - **Jump the Rope / Hurdles**: jump detection from hip height; a runner on a track.
-- **Hoops**: a basketball shooting motion; arc and power from the arm.
 - **Mirror Dance / Freeze Dance**: match the pose on screen, freeze when the music stops.
 - **Wall Dodge (Hole in the Wall)**: fit your body through the cut-out in an approaching wall.
 - **Simon Says / Body Spelling**: follow body-shape prompts; letters and numbers for early readers.

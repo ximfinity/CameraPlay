@@ -71,7 +71,7 @@ class RenderFramesTest {
     @Test fun recordTwoPlayerFrames() {
         assumeTrue("set -Drender.out to record frames", out != null)
         val h = Harness(Difficulty.ALL_STAR)
-        h.settings.players = 2
+        h.settings.of("baseball").players = 2
         h.bot.aimAtPitch = true
         h.bot.jitter = 0.1f
         val game = h.engine.game as BaseballGame
@@ -138,5 +138,52 @@ class RenderFramesTest {
         hb.runSeconds(8f)
         hb.capture("27_bubble_pop")
         hb.gl.write(File(out, "bubbles.json"), hb.width, hb.height)
+    }
+
+    /** Hoop Shot, Fruit Chop and Mini Golf. */
+    @Test fun recordMoreGames() {
+        assumeTrue("set -Drender.out to record frames", out != null)
+        val hh = Harness(com.openplay.engine.Difficulty.ALL_STAR, gameId = "hoops")
+        val hoops = hh.engine.game as com.openplay.games.hoops.HoopsGame
+        com.openplay.testing.playHoops(hh, hoops)
+        hh.runSeconds(1.5f)
+        hh.capture("30_hoops_title")
+        hh.runUntil(10f) { hoops.phase == CameraGame.Phase.PLAYING }
+        hh.runUntil(30f) { hoops.made >= 2 && hoops.shot?.let { it.t in 0.45f..0.55f } == true }
+        hh.capture("31_hoops_shot")
+        hh.runUntil(30f) { hoops.shot?.let { it.t in 1.05f..1.15f && it.result == com.openplay.games.hoops.HoopsGame.Result.SWISH || it.t in 1.05f..1.15f && it.result == com.openplay.games.hoops.HoopsGame.Result.IN } == true }
+        hh.capture("32_hoops_basket")
+        hh.gl.write(File(out, "hoops.json"), hh.width, hh.height)
+
+        val hf = Harness(gameId = "fruit")
+        val fruit = hf.engine.game as com.openplay.games.fruit.FruitGame
+        com.openplay.testing.playFruit(hf, fruit)
+        hf.runUntil(10f) { fruit.phase == CameraGame.Phase.PLAYING }
+        hf.runSeconds(12f)
+        hf.runUntil(30f) { fruit.fruits.count { it.y > 0.25f && !it.chopped } >= 2 }
+        hf.capture("33_fruit_chop")
+        hf.gl.write(File(out, "fruit.json"), hf.width, hf.height)
+
+        val hg = Harness(gameId = "golf")
+        val golf = hg.engine.game as com.openplay.games.golf.GolfGame
+        com.openplay.testing.playGolf(hg, golf)
+        hg.runUntil(10f) { golf.phase == CameraGame.Phase.PLAYING }
+        hg.runUntil(60f) { golf.holeIndex == 2 && golf.state == com.openplay.games.golf.GolfGame.State.AIMING && golf.backswing > 0.25f }
+        hg.capture("34_golf_backswing")
+        hg.runUntil(60f) { golf.state == com.openplay.games.golf.GolfGame.State.ROLLING }
+        hg.runSeconds(0.5f)
+        hg.capture("35_golf_rolling")
+        hg.gl.write(File(out, "golf.json"), hg.width, hg.height)
+
+        // The home screen with all six games.
+        val home = Harness(gameId = null)
+        val i = home.engine.games.indexOfFirst { it.id == "fruit" }
+        val b = home.engine.home.tileBox(i)
+        home.explorer.script = { handsDown() }
+        home.runSeconds(1f)
+        home.explorer.script = { point((b[0] + b[2]) / 2f, (b[1] + b[3]) / 2f, home.aspect) }
+        home.runSeconds(1.0f)
+        home.capture("28_home_six_games")
+        home.gl.write(File(out, "home.json"), home.width, home.height)
     }
 }

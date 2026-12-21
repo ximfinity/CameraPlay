@@ -31,6 +31,11 @@ class RecordingGl(
     private fun drawing(name: String, vararg args: Any?) { if (capturing) emit(name, args) }
 
     private fun emit(name: String, args: Array<out Any?>) {
+        syncBinds()
+        emitRaw(name, args)
+    }
+
+    private fun emitRaw(name: String, args: Array<out Any?>) {
         log.append('[').append(json(name))
         for (a in args) log.append(',').append(json(a))
         log.append("],\n")
@@ -59,11 +64,34 @@ class RecordingGl(
         always("frame", name)
         syncPointers()
         for ((tex, p) in pictures) {
-            emit("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, tex))
+            emitRaw("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, tex))
+            emittedTex[emittedUnit] = tex
             emitPicture(p.first, p.second, p.third)
         }
         pictures.clear()
-        emit("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, boundTexture))
+        syncBinds()
+    }
+
+    // Binding calls are not logged as they happen (games bind things many times a frame, and
+    // most frames aren't captured). The log catches up on the bindings just before anything
+    // that depends on them is logged.
+    private var actualUnit = GLES30.GL_TEXTURE0
+    private var emittedUnit = GLES30.GL_TEXTURE0
+    private val actualTex = HashMap<Int, Int>()
+    private val emittedTex = HashMap<Int, Int>()
+    private var emittedVao = 0
+    private var emittedArrayBuffer = 0
+
+    private fun syncBinds() {
+        for ((unit, tex) in actualTex) {
+            if ((emittedTex[unit] ?: 0) == tex) continue
+            if (emittedUnit != unit) { emitRaw("activeTexture", arrayOf(unit)); emittedUnit = unit }
+            emitRaw("bindTexture", arrayOf(GLES30.GL_TEXTURE_2D, tex))
+            emittedTex[unit] = tex
+        }
+        if (emittedUnit != actualUnit) { emitRaw("activeTexture", arrayOf(actualUnit)); emittedUnit = actualUnit }
+        if (emittedArrayBuffer != boundArrayBuffer) { emitRaw("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, boundArrayBuffer)); emittedArrayBuffer = boundArrayBuffer }
+        if (emittedVao != boundVao) { emitRaw("bindVertexArray", arrayOf(boundVao)); emittedVao = boundVao }
     }
 
     fun endCapture(name: String) {
@@ -114,8 +142,7 @@ class RecordingGl(
 
     override fun createBuffer() = id().also { always("createBuffer", it) }
     override fun bindBuffer(target: Int, buffer: Int) {
-        if (target == GLES30.GL_ARRAY_BUFFER) boundArrayBuffer = buffer
-        always("bindBuffer", target, buffer)
+        if (target == GLES30.GL_ARRAY_BUFFER) boundArrayBuffer = buffer else always("bindBuffer", target, buffer)
     }
     override fun bufferData(target: Int, sizeBytes: Int, usage: Int) = always("bufferData", target, sizeBytes, usage)
     override fun bufferSubData(target: Int, offsetBytes: Int, data: FloatArray, count: Int) =
@@ -123,7 +150,6 @@ class RecordingGl(
     override fun createVertexArray() = id().also { always("createVertexArray", it) }
     override fun bindVertexArray(vao: Int) {
         boundVao = vao
-        always("bindVertexArray", vao)
     }
     override fun enableVertexAttribArray(index: Int) = always("enableVertexAttribArray", index)
     // Sprite batches re-point their attributes every frame to draw in groups. Outside captured
@@ -148,16 +174,13 @@ class RecordingGl(
         var touched = false
         for ((key, p) in actualPointers) {
             if (loggedPointers[key] == p) continue
-            emit("bindVertexArray", arrayOf(key.first))
-            emit("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, p.buffer))
-            emitPointer(key.second, p)
+            emitRaw("bindVertexArray", arrayOf(key.first)); emittedVao = key.first
+            emitRaw("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, p.buffer)); emittedArrayBuffer = p.buffer
+            emitRaw("vertexAttribPointer", arrayOf(key.second, p.size, p.type, p.normalized, p.stride, p.offset))
             loggedPointers[key] = p
             touched = true
         }
-        if (touched) {
-            emit("bindVertexArray", arrayOf(boundVao))
-            emit("bindBuffer", arrayOf(GLES30.GL_ARRAY_BUFFER, boundArrayBuffer))
-        }
+        if (touched) syncBinds()
     }
     override fun vertexAttribDivisor(index: Int, divisor: Int) = always("vertexAttribDivisor", index, divisor)
     override fun drawArrays(mode: Int, first: Int, count: Int) = drawing("drawArrays", mode, first, count)
@@ -168,14 +191,15 @@ class RecordingGl(
     override fun deleteTexture(texture: Int) {
         // Like GL: deleting the bound texture unbinds it.
         if (texture == boundTexture) boundTexture = 0
+        for (m in listOf(actualTex, emittedTex)) for (k in m.keys.toList()) if (m[k] == texture) m[k] = 0
         pictures.remove(texture)
         always("deleteTexture", texture)
     }
     override fun bindTexture(target: Int, texture: Int) {
         boundTexture = texture
-        always("bindTexture", target, texture)
+        actualTex[actualUnit] = texture
     }
-    override fun activeTexture(unit: Int) = always("activeTexture", unit)
+    override fun activeTexture(unit: Int) { actualUnit = unit }
     override fun texParameteri(target: Int, pname: Int, value: Int) = always("texParameteri", target, pname, value)
     override fun texImage2D(target: Int, level: Int, internalFormat: Int, w: Int, h: Int, format: Int, type: Int) =
         always("texImage2D", target, level, internalFormat, w, h, format, type)
@@ -184,10 +208,11 @@ class RecordingGl(
     private var boundTexture = 0
     private val pictures = HashMap<Int, Triple<Int, Int, ByteArray>>()
     override fun texImage2DRgba(w: Int, h: Int, data: ByteArray) {
-        if (capturing) emitPicture(w, h, data) else pictures[boundTexture] = Triple(w, h, data.copyOf(w * h * 4))
+        if (capturing) { syncBinds(); emitPicture(w, h, data) } else pictures[boundTexture] = Triple(w, h, data.copyOf(w * h * 4))
     }
+    // Raw: the caller has just bound the picture's own texture in the log.
     private fun emitPicture(w: Int, h: Int, data: ByteArray) =
-        emit("texImage2DRgba", arrayOf(w, h, java.util.Base64.getEncoder().encodeToString(data.copyOf(w * h * 4))))
+        emitRaw("texImage2DRgba", arrayOf(w, h, java.util.Base64.getEncoder().encodeToString(data.copyOf(w * h * 4))))
     override fun createFramebuffer() = id().also { always("createFramebuffer", it) }
     override fun deleteFramebuffer(fbo: Int) = always("deleteFramebuffer", fbo)
     override fun bindFramebuffer(target: Int, fbo: Int) = always("bindFramebuffer", target, fbo)

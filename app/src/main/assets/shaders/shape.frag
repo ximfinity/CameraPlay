@@ -146,6 +146,62 @@ void main() {
             a = (1.0 - smoothstep(0.0, 0.1, abs(r - 0.9))) * drops * (1.0 - pop);
             col = vec3(1.0);
         }
+    } else if (type == 30) {    // basketball: orange, pebbled, black seams; p1 = spin
+        a = fillD(r - 0.97);
+        vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
+        float light = 0.35 + 0.75 * max(dot(n, normalize(vec3(-0.4, 0.6, 0.7))), 0.0);
+        vec2 q = rotate2(p, vParams.y);
+        col = vec3(0.95, 0.45, 0.12) * light * (0.92 + 0.08 * step(0.5, fract((q.x + q.y) * 18.0)));
+        float seam = min(abs(q.x), abs(q.y));
+        seam = min(seam, abs(length(q - vec2(-1.25, 0.0)) - 0.95));
+        seam = min(seam, abs(length(q - vec2(1.25, 0.0)) - 0.95));
+        col = mix(col, vec3(0.08, 0.05, 0.03), (1.0 - smoothstep(0.025, 0.05, seam)) * step(r, 0.96));
+        col += vec3(1.0) * exp(-dot(p - vec2(-0.35, 0.4), p - vec2(-0.35, 0.4)) * 14.0) * 0.25;
+    } else if (type == 31) {    // fruit; p1 = kind (0 melon, 1 orange, 2 apple, 3 lemon, 4 golden), p2 = 0 whole, 1/2 a half
+        int kind = int(vParams.y + 0.5);
+        int cut = int(vParams.z + 0.5);
+        vec2 q = p;
+        float d = r - 0.94;
+        if (kind == 3) d = sdEll(p, vec2(0.96, 0.74));
+        if (kind == 2) d = length(vec2(p.x * (1.0 + 0.12 * step(0.0, p.y) * (1.0 - abs(p.x))), p.y)) - 0.9 + 0.12 * exp(-p.x * p.x * 30.0) * step(0.0, p.y);
+        vec3 skin;
+        vec3 flesh;
+        if (kind == 0) { skin = vec3(0.15, 0.55, 0.2); flesh = vec3(0.95, 0.25, 0.3); }
+        else if (kind == 1) { skin = vec3(1.0, 0.55, 0.1); flesh = vec3(1.0, 0.7, 0.25); }
+        else if (kind == 2) { skin = vec3(0.9, 0.12, 0.15); flesh = vec3(1.0, 0.95, 0.75); }
+        else if (kind == 3) { skin = vec3(1.0, 0.88, 0.2); flesh = vec3(1.0, 0.97, 0.6); }
+        else { skin = vec3(1.0, 0.8, 0.2); flesh = vec3(1.0, 0.92, 0.5); }
+        if (cut == 0) {
+            a = fillD(d);
+            vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0)));
+            float light = 0.45 + 0.65 * max(dot(n, normalize(vec3(-0.4, 0.6, 0.7))), 0.0);
+            col = skin * light;
+            if (kind == 0) col *= 0.75 + 0.35 * step(0.5, fract(atan(p.y, p.x) * 2.2 + r * 0.6)); // stripes
+            if (kind == 1 || kind == 3) col *= 0.93 + 0.07 * hash12(floor(p * 22.0));                 // dimples
+            if (kind == 4) col = mix(col, vec3(1.0, 1.0, 0.8), (1.0 - smoothstep(0.0, 0.08, starD(p, 0.55))) * 0.35);
+            col += vec3(1.0) * exp(-dot(p - vec2(-0.35, 0.4), p - vec2(-0.35, 0.4)) * 12.0) * 0.35;
+        } else {
+            // A half, cut along the local y axis, with the cut face turned to the viewer.
+            float side = cut == 1 ? -1.0 : 1.0;
+            a = fillD(max(d, -p.x * side));
+            float rim = -d;
+            col = mix(skin * 0.8, flesh, smoothstep(0.06, 0.12, rim));
+            if (kind == 0) col = mix(col, vec3(0.95, 0.95, 0.85), (1.0 - smoothstep(0.1, 0.16, rim)) * smoothstep(0.06, 0.1, rim));
+            if (kind == 0) col = mix(col, vec3(0.1), (1.0 - smoothstep(0.03, 0.05, length(fract(p * 4.0) - 0.5) * 0.25)) * step(0.25, rim));
+            if (kind == 1 || kind == 3) col *= 0.85 + 0.15 * step(0.5, fract(atan(p.y, p.x) * 1.6));
+            if (kind == 2) col = mix(col, vec3(0.35, 0.2, 0.1), 1.0 - smoothstep(0.03, 0.06, length(p - vec2(0.15 * side, 0.0)) - 0.05));
+        }
+        col *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.05, -d)); // dark outline
+    } else if (type == 32) {    // prickly cactus ball: green with spikes and a little flower
+        float an = atan(p.y, p.x);
+        float spikes = 0.78 + 0.18 * pow(0.5 + 0.5 * cos(an * 14.0), 6.0);
+        a = fillD(r - spikes);
+        col = vec3(0.25, 0.65, 0.25) * (0.75 + 0.35 * (1.0 - r));
+        col *= 0.88 + 0.12 * step(0.5, fract(an * 1.9));
+        col = mix(col, vec3(0.95, 0.95, 0.85), step(0.79, r));
+        float fl = length(p - vec2(0.0, 0.55));
+        col = mix(col, vec3(1.0, 0.4, 0.7), 1.0 - smoothstep(0.12, 0.16, fl));
+        col = mix(col, vec3(1.0, 0.9, 0.3), 1.0 - smoothstep(0.04, 0.07, fl));
     } else if (type == 27) {    // cartoon open hand; p1 = 1 mirrors
         vec2 q = p;
         if (vParams.y > 0.5) q.x = -q.x;

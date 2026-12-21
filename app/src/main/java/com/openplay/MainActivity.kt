@@ -70,12 +70,12 @@ class MainActivity : AppCompatActivity() {
         configureWindow()
 
         prefs = Prefs(this)
-        prefs.load(settings)
+        val engine = GameEngine(sound, poses, touches, settings, prefs, poses)
+        prefs.load(settings, engine.games.map { it.id })
         poses.mirror = prefs.mirror
         poses.thumbnails = settings.showCameraWindow
         sound.enabled = prefs.sound
 
-        val engine = GameEngine(sound, poses, touches, settings, prefs, poses)
         renderer = GameRenderer(applicationContext, engine)
         binding.glView.start(renderer, touches)
         camera = CameraController(this, this)
@@ -200,19 +200,39 @@ class MainActivity : AppCompatActivity() {
         castButton.setOnClickListener { onCastClicked() }
         versionText.text = getString(R.string.version_label, BuildConfig.VERSION_NAME)
 
-        when (settings.difficulty) {
-            Difficulty.ROOKIE -> rookieChip
-            Difficulty.ALL_STAR -> allStarChip
-            Difficulty.PRO -> proChip
-        }.isChecked = true
+        // Game settings: pick a game, then change its own difficulty and options.
+        for (g in renderer.engine.games) {
+            val chip = (layoutInflater.inflate(R.layout.item_game_chip, gameGroup, false) as com.google.android.material.chip.Chip).apply {
+                id = View.generateViewId()
+                text = g.title
+                tag = g.id
+            }
+            gameGroup.addView(chip)
+        }
+        gameGroup.setOnCheckedStateChangeListener { group, ids ->
+            val chip = ids.firstOrNull()?.let { group.findViewById<View>(it) } ?: return@setOnCheckedStateChangeListener
+            showGameSettings(chip.tag as String)
+        }
         difficultyGroup.setOnCheckedStateChangeListener { _, ids ->
-            settings.difficulty = when (ids.firstOrNull()) {
+            val id = panelGame ?: return@setOnCheckedStateChangeListener
+            settings.of(id).difficulty = when (ids.firstOrNull()) {
                 allStarChip.id -> Difficulty.ALL_STAR
                 proChip.id -> Difficulty.PRO
                 else -> Difficulty.ROOKIE
             }
-            prefs.save(settings)
+            prefs.saveGame(settings, id)
         }
+        twoPlayerSwitch.setOnCheckedChangeListener { _, checked ->
+            val id = panelGame ?: return@setOnCheckedChangeListener
+            settings.of(id).players = if (checked) 2 else 1
+            prefs.saveGame(settings, id)
+        }
+        leftHandedSwitch.setOnCheckedChangeListener { _, checked ->
+            val id = panelGame ?: return@setOnCheckedChangeListener
+            settings.of(id).leftHanded = checked
+            prefs.saveGame(settings, id)
+        }
+        selectPanelGame(renderer.engine.game.id)
 
         (if (prefs.frontCamera) frontChip else backChip).isChecked = true
         cameraGroup.setOnCheckedStateChangeListener { _, ids ->
@@ -222,16 +242,11 @@ class MainActivity : AppCompatActivity() {
             restartCamera()
         }
 
-        twoPlayerSwitch.isChecked = settings.players == 2
-        twoPlayerSwitch.setOnCheckedChangeListener { _, checked ->
-            settings.players = if (checked) 2 else 1
-            prefs.save(settings)
-        }
         cameraWindowSwitch.isChecked = settings.showCameraWindow
         cameraWindowSwitch.setOnCheckedChangeListener { _, checked ->
             settings.showCameraWindow = checked
             poses.thumbnails = checked
-            prefs.save(settings)
+            prefs.saveCameraWindow(settings)
         }
         mirrorSwitch.isChecked = prefs.mirror
         mirrorSwitch.setOnCheckedChangeListener { _, checked ->
@@ -245,12 +260,42 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The game whose settings the panel shows. */
+    private var panelGame: String? = null
+
+    private fun selectPanelGame(id: String) {
+        for (i in 0 until binding.gameGroup.childCount) {
+            val chip = binding.gameGroup.getChildAt(i) as com.google.android.material.chip.Chip
+            if (chip.tag == id) chip.isChecked = true
+        }
+        showGameSettings(id)
+    }
+
+    /** Fills the game settings controls with [id]'s own settings. */
+    private fun showGameSettings(id: String) = with(binding) {
+        panelGame = null // don't save while the controls are being filled in
+        val g = renderer.engine.games.first { it.id == id }
+        val o = settings.of(id)
+        when (o.difficulty) {
+            Difficulty.ROOKIE -> rookieChip
+            Difficulty.ALL_STAR -> allStarChip
+            Difficulty.PRO -> proChip
+        }.isChecked = true
+        twoPlayerSwitch.visibility = if (g.offersTwoPlayers) View.VISIBLE else View.GONE
+        twoPlayerSwitch.isChecked = o.players == 2
+        leftHandedSwitch.visibility = if (g.offersHandedness) View.VISIBLE else View.GONE
+        leftHandedSwitch.isChecked = o.leftHanded
+        panelGame = id
+    }
+
     private fun togglePanel() {
         val panel = binding.controlPanel
         val show = panel.visibility != View.VISIBLE
         panel.visibility = if (show) View.VISIBLE else View.GONE
         binding.menuButton.visibility = if (show) View.GONE else View.VISIBLE
         if (show) {
+            // Open on the settings of the game being played (or picked last).
+            selectPanelGame(renderer.engine.game.id)
             updateStatus()
             updateCastButton()
         }

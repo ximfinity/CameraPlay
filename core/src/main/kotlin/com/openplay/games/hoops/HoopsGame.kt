@@ -1,0 +1,301 @@
+package com.openplay.games.hoops
+
+import com.openplay.audio.Sfx
+import com.openplay.engine.Difficulty
+import com.openplay.engine.GameSettings
+import com.openplay.engine.ScoreStore
+import com.openplay.games.CameraGame
+import com.openplay.games.Shapes
+import com.openplay.pose.Joint
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Hoop Shot: hold the ball at your chest, then push both hands up and toward the hoop to
+ * shoot. How fast the hands go up sets how far the ball flies (too soft falls short, too hard
+ * bangs off the backboard), and where they point sets left and right. A swish is worth more,
+ * and baskets in a row build a streak. On harder levels the hoop slides from side to side.
+ * One minute per round.
+ */
+class HoopsGame(settings: GameSettings, scores: ScoreStore) :
+    CameraGame("hoops", "Hoop Shot", settings, scores) {
+
+    override val howToPlay = "Hold the ball at your chest, then push\n" +
+        "both hands up toward the hoop to shoot!\n" +
+        "Not too soft, not too hard. Swishes score extra."
+    override val tagline = "Shoot hoops with both hands"
+
+    enum class Result { SWISH, IN, RIM_OUT, SHORT, LONG, WIDE }
+
+    /** A ball in the air. Screen position runs from [x0], [y0] to the hoop over [duration]. */
+    class Shot(val x0: Float, val y0: Float, val targetX: Float, val power: Float, val result: Result, /** Where the shot goes, from the hoop's centre. */ val offset: Float) {
+        var t = 0f
+        val duration = 0.95f
+        var done = false
+    }
+
+    var made = 0
+        private set
+    var attempts = 0
+        private set
+    var streak = 0
+        private set
+    var shot: Shot? = null
+        private set
+    /** How many shots ended each way this round (indexed by [Result.ordinal]). */
+    val results = IntArray(Result.entries.size)
+    /** Where the hoop is now (its centre). */
+    var hoopX = 0f
+        private set
+    private var timeLeft = 0f
+    private var reload = 0f
+    private var lastHandsY = 0f
+    private var lastHandsTime = -1f
+    private var handsSpeed = 0f
+    /** True once the hands have been back down near the chest since the last shot. */
+    private var loaded = true
+    private var netShake = 0f
+    /** The strength of the last shot (1 = perfect), for tests. */
+    var lastPower = 0f
+        private set
+
+    private val hoopSpeed get() = when (difficulty) { Difficulty.ROOKIE -> 0f; Difficulty.ALL_STAR -> 0.35f; Difficulty.PRO -> 0.55f }
+    /** How much the game nudges a shot toward the hoop. */
+    private val assist get() = when (difficulty) { Difficulty.ROOKIE -> 0.75f; Difficulty.ALL_STAR -> 0.45f; Difficulty.PRO -> 0.2f }
+    /** How far from a perfect push still counts (fraction of the perfect speed). */
+    private val powerWindow get() = when (difficulty) { Difficulty.ROOKIE -> 0.45f; Difficulty.ALL_STAR -> 0.32f; Difficulty.PRO -> 0.22f }
+
+    override fun startRound() {
+        made = 0; attempts = 0; streak = 0
+        results.fill(0)
+        shot = null
+        timeLeft = ROUND_SECONDS
+        reload = 0f
+        loaded = true
+    }
+
+    override fun statusText() = "$made / $attempts   ${timeLeft.toInt()} s"
+
+    override fun updateAlways(dt: Float) {
+        val body = frame.input.body
+        body.anchorOffsetX = 0f
+        body.anchorY = 0.06f
+        body.torsoOnScreen = 0.27f
+        val range = aspect * 0.22f
+        hoopX = aspect / 2f + if (phase == Phase.PLAYING) sin(frame.time * hoopSpeed) * range * (if (hoopSpeed > 0f) 1f else 0f) else 0f
+        netShake = (netShake - dt * 2f).coerceAtLeast(0f)
+        shot?.let { s ->
+            s.t += dt / s.duration
+            if (s.t >= 1f && !s.done) { s.done = true; land(s) }
+            if (s.t > 1.8f) shot = null
+        }
+    }
+
+    override fun updatePlaying(dt: Float) {
+        timeLeft -= dt
+        if (timeLeft <= 0f && shot == null) {
+            timeLeft = 0f
+            endRound(when {
+                made >= 12 -> "$made baskets! All-star shooter!"
+                made > 0 -> "$made of $attempts baskets!"
+                else -> "Keep practising your shot!"
+            })
+            return
+        }
+        timeLeft = timeLeft.coerceAtLeast(0f)
+        reload -= dt
+        val input = frame.input
+        if (!input.hasBody) {
+            // Without the camera, a tap shoots straight at the hoop.
+            if (input.taps > 0 && shot == null && reload <= 0f) shoot(input.fingerX.takeIf { it > 0f } ?: hoopX, 1f, aspect / 2f, 0.35f)
+            return
+        }
+        val b = input.body
+        val lw = Joint.LEFT_WRIST.ordinal; val rw = Joint.RIGHT_WRIST.ordinal
+        val ls = Joint.LEFT_SHOULDER.ordinal; val rs = Joint.RIGHT_SHOULDER.ordinal
+        if (!b.visible[lw] || !b.visible[rw] || !b.visible[ls] || !b.visible[rs]) return
+        val hx = (b.sx[lw] + b.sx[rw]) / 2f
+        val hy = (b.sy[lw] + b.sy[rw]) / 2f
+        val shoulderX = (b.sx[ls] + b.sx[rs]) / 2f
+        val shoulderY = (b.sy[ls] + b.sy[rs]) / 2f
+        val torso = b.torsoOnScreen
+        // Hand speed upward, measured between camera poses.
+        val now = frame.time
+        if (lastHandsTime < 0f || abs(hy - lastHandsY) > 1e-5f) {
+            if (lastHandsTime >= 0f) {
+                val v = (hy - lastHandsY) / (now - lastHandsTime).coerceIn(1f / 120f, 0.25f) / torso
+                handsSpeed = handsSpeed * 0.3f + v * 0.7f
+            }
+            lastHandsY = hy
+            lastHandsTime = now
+        } else if (now - lastHandsTime > 0.2f) handsSpeed = 0f
+        // Hands back down by the chest: ready for the next shot.
+        if (hy < shoulderY - torso * 0.15f) loaded = true
+        val handsHigh = hy > shoulderY + torso * 0.25f
+        if (loaded && handsHigh && handsSpeed > MIN_PUSH && shot == null && reload <= 0f) {
+            val aim = (hx - shoulderX) / torso
+            shoot(aspect / 2f + aim * aspect * 0.55f, handsSpeed / PERFECT_PUSH, hx, hy)
+        }
+    }
+
+    /** Shoots toward [aimX] with [power] (1 = perfect) from the hands at ([x], [y]). */
+    private fun shoot(aimX: Float, power: Float, x: Float, y: Float) {
+        loaded = false
+        attempts++
+        reload = 0.4f
+        val targetX = aimX + (hoopX - aimX) * assist
+        val dx = abs(targetX - hoopX)
+        val dp = power - 1f
+        val result = when {
+            dx > RIM_R * 2.2f -> Result.WIDE
+            dp < -powerWindow -> Result.SHORT
+            dp > powerWindow -> Result.LONG
+            dx < RIM_R * 0.55f && abs(dp) < powerWindow * 0.45f -> Result.SWISH
+            dx < RIM_R * 1.1f -> Result.IN
+            rng.nextFloat() < 0.4f -> Result.IN
+            else -> Result.RIM_OUT
+        }
+        results[result.ordinal]++
+        shot = Shot(x, y, targetX, power, result, targetX - hoopX)
+        lastPower = power
+        frame.sound.play(Sfx.THROW, 0.8f)
+    }
+
+    private fun land(s: Shot) {
+        val pan = ((hoopX / aspect) * 2f - 1f).coerceIn(-1f, 1f)
+        when (s.result) {
+            Result.SWISH, Result.IN -> {
+                made++
+                streak++
+                val swish = s.result == Result.SWISH
+                val bonus = if (streak >= 3) minOf(streak, 8) * 10 else 0
+                addScore((if (swish) 150 else 100) + bonus, hoopX, HOOP_Y + 0.1f)
+                netShake = 1f
+                frame.sound.play(if (swish) Sfx.CHIME else Sfx.POP, 1f, pan)
+                if (swish) banner("SWISH!", if (streak >= 3) "$streak in a row!" else "", 0.5f, 1f, 0.7f, 1.2f)
+                else if (streak >= 3) banner("$streak in a row!", "", 1f, 0.8f, 0.3f, 1.2f)
+                if (streak % 5 == 0) { frame.sound.play(Sfx.CHEER); confetti(hoopX, HOOP_Y, 40) }
+            }
+            else -> {
+                streak = 0
+                frame.sound.play(if (s.result == Result.WIDE || s.result == Result.SHORT) Sfx.THUD else Sfx.BONK, 0.8f, pan)
+                floater(when (s.result) {
+                    Result.SHORT -> "Too soft!"
+                    Result.LONG -> "Too hard!"
+                    Result.WIDE -> if (s.offset < 0f) "Aim more right" else "Aim more left"
+                    else -> "So close!"
+                }, hoopX, HOOP_Y + 0.12f, 0.05f, 1f, 0.8f, 0.5f)
+            }
+        }
+    }
+
+    /** Where shot [s] is at its progress t (screen x, y, radius). */
+    private fun ballAt(s: Shot, out: FloatArray) {
+        val t = s.t
+        val endY = HOOP_Y + 0.02f
+        // The ball flies to its spot by the hoop, even while the hoop slides.
+        val endX = hoopX + s.offset
+        if (t <= 1f) {
+            out[0] = s.x0 + (endX - s.x0) * t
+            val short = when (s.result) { Result.SHORT -> -0.12f; Result.LONG -> 0.1f; else -> 0f }
+            out[1] = s.y0 + (endY + short - s.y0) * t + ARC * 4f * t * (1f - t)
+            out[2] = BALL_R * (1f - 0.5f * t)
+            return
+        }
+        // After the hoop: through the net, or off the rim, board or floor.
+        val k = t - 1f
+        out[2] = BALL_R * 0.5f
+        when (s.result) {
+            Result.SWISH, Result.IN -> { out[0] = endX + (hoopX - endX) * minOf(k * 6f, 1f); out[1] = endY - k * 0.5f }
+            Result.RIM_OUT, Result.LONG -> {
+                val dir = if (s.offset < 0f) -1f else 1f
+                out[0] = endX + dir * k * 0.35f
+                out[1] = endY + 0.04f + k * 0.4f - k * k * 1.6f
+            }
+            else -> { out[0] = endX; out[1] = endY - 0.12f - k * 0.6f }
+        }
+    }
+
+    private val tmp = FloatArray(3)
+
+    override fun drawBackground() {
+        if (backdrop("bg_gym")) return
+        // A school gym: wall, a stripe, the wooden floor with a key painted on it.
+        panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.36f, 0.5f, 0.78f)
+        panel(aspect / 2f, 0.33f, aspect * 1.1f, 0.04f, 0f, 1f, 0.78f, 0.25f)
+        panel(aspect / 2f, 0.15f, aspect * 1.1f, 0.3f, 0f, 0.86f, 0.62f, 0.36f)
+        for (i in 0 until 10) panel(aspect * (i + 0.5f) / 10f, 0.15f, 0.004f, 0.3f, 0f, 0.7f, 0.48f, 0.26f, 0.8f)
+        panel(aspect / 2f, 0.22f, 0.5f, 0.16f, 0f, 0.85f, 0.3f, 0.25f, 0.55f)
+    }
+
+    override fun drawWorld() {
+        val s = shot
+        val behind = s != null && s.t > 0.82f && (s.result == Result.SWISH || s.result == Result.IN || s.result == Result.SHORT)
+        drawHoopBack()
+        if (s != null && behind) drawBall(s)
+        drawHoopFront()
+        drawAvatar(PLAYER, if (phase == Phase.PLAYING) 1f else 0.85f)
+        if (s != null && !behind) drawBall(s)
+        if (s == null) drawBallInHands()
+    }
+
+    private fun drawBall(s: Shot) {
+        ballAt(s, tmp)
+        shape(Shapes.DISC, tmp[0], 0.04f, tmp[2] * 0.8f, 0f, 0f, 0f, 0.15f)
+        shape(Shapes.BASKETBALL, tmp[0], tmp[1], tmp[2], 1f, 1f, 1f, p1 = s.t * 9f)
+    }
+
+    private fun drawBallInHands() {
+        val b = frame.input.body
+        val lw = Joint.LEFT_WRIST.ordinal; val rw = Joint.RIGHT_WRIST.ordinal
+        if (!frame.input.hasBody || !b.visible[lw] || !b.visible[rw]) {
+            shape(Shapes.BASKETBALL, aspect / 2f, 0.3f, BALL_R, 1f, 1f, 1f, p1 = frame.time)
+            return
+        }
+        val x = (b.sx[lw] + b.sx[rw]) / 2f
+        val y = (b.sy[lw] + b.sy[rw]) / 2f + BALL_R * 0.6f
+        shape(Shapes.BASKETBALL, x, y, BALL_R, 1f, 1f, 1f, p1 = 0.3f)
+    }
+
+    private fun drawHoopBack() {
+        val x = hoopX
+        // Pole, backboard with its square, then the back of the rim and the net.
+        capsule(x, HOOP_Y + 0.27f, x, 0.98f, 0.012f, 0.35f, 0.35f, 0.4f)
+        panel(x, HOOP_Y + 0.12f, 0.36f, 0.22f, 0.012f, 0.96f, 0.97f, 1f, 0.95f, rim = 1f)
+        panel(x, HOOP_Y + 0.07f, 0.13f, 0.09f, 0.006f, 0.9f, 0.25f, 0.2f, 1f)
+        panel(x, HOOP_Y + 0.07f, 0.11f, 0.07f, 0.004f, 0.96f, 0.97f, 1f, 1f)
+        capsule(x - RIM_R, HOOP_Y + 0.008f, x + RIM_R, HOOP_Y + 0.008f, 0.006f, 0.75f, 0.3f, 0.08f)
+    }
+
+    private fun drawHoopFront() {
+        val x = hoopX
+        val shake = sin(frame.time * 40f) * 0.012f * netShake
+        for (i in 0..6) {
+            val u = -1f + i / 3f
+            val top = x + u * RIM_R
+            val bottom = x + u * RIM_R * 0.6f + shake
+            capsule(top, HOOP_Y, bottom, HOOP_Y - 0.09f, 0.0025f, 1f, 1f, 1f, 0.9f)
+        }
+        for (k in 1..2) {
+            val yy = HOOP_Y - 0.03f * k
+            val w = RIM_R * (1f - 0.13f * k)
+            capsule(x - w + shake * k * 0.5f, yy, x + w + shake * k * 0.5f, yy, 0.0022f, 1f, 1f, 1f, 0.8f)
+        }
+        capsule(x - RIM_R, HOOP_Y, x + RIM_R, HOOP_Y, 0.008f, 0.95f, 0.4f, 0.1f)
+    }
+
+    companion object {
+        const val ROUND_SECONDS = 60f
+        const val HOOP_Y = 0.66f
+        const val RIM_R = 0.06f
+        const val BALL_R = 0.055f
+        const val ARC = 0.2f
+        /** Upward hand speed (torsos a second) for a perfect shot, and the least that shoots. */
+        const val PERFECT_PUSH = 4f
+        const val MIN_PUSH = 1.6f
+        val PLAYER = Avatar(
+            shirt = floatArrayOf(0.95f, 0.55f, 0.15f), pants = floatArrayOf(0.15f, 0.2f, 0.45f),
+            hat = floatArrayOf(0.15f, 0.2f, 0.45f), hatStyle = 0,
+        )
+    }
+}

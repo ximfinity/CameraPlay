@@ -123,6 +123,11 @@ abstract class Screen(val id: String, val title: String, protected val settings:
 
     /** A rounded rectangle centred at (x, y), [w] x [h], corner radius [radius]. */
     protected fun panel(x: Float, y: Float, w: Float, h: Float, radius: Float, r: Float, g: Float, b: Float, a: Float = 1f, rim: Float = 0f, angle: Float = 0f) {
+        // The shape is drawn in a square as wide as the panel: turn tall panels on their side.
+        if (h > w) {
+            panel(x, y, h, w, radius, r, g, b, a, rim, angle + 1.5707964f)
+            return
+        }
         val half = w / 2f
         shape(Shapes.ROUND_RECT, x, y, half, r, g, b, a, p1 = h / 2f / half, p2 = radius / half, p3 = rim, angle = angle)
     }

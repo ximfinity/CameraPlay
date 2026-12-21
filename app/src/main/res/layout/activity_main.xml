@@ -95,6 +95,19 @@
                 style="@style/PanelBody"
                 android:text="@string/cast_help" />
 
+            <TextView style="@style/PanelSection" android:text="@string/section_games" />
+
+            <TextView
+                style="@style/PanelBody"
+                android:text="@string/games_help" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/gameGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleSelection="true" />
+
             <TextView style="@style/PanelSection" android:text="@string/section_difficulty" />
 
             <com.google.android.material.chip.ChipGroup
@@ -126,6 +139,18 @@
                     android:text="@string/pro" />
             </com.google.android.material.chip.ChipGroup>
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/twoPlayerSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/two_players" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/leftHandedSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/left_handed" />
+
             <TextView style="@style/PanelSection" android:text="@string/section_camera" />
 
             <com.google.android.material.chip.ChipGroup
@@ -150,11 +175,6 @@
                     android:text="@string/camera_back" />
             </com.google.android.material.chip.ChipGroup>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/twoPlayerSwitch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/two_players" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/cameraWindowSwitch"

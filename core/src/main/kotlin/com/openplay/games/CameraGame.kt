@@ -23,6 +23,10 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     protected abstract val howToPlay: String
     /** One line for the home screen's tile. */
     open val tagline: String = ""
+    /** True if the control panel offers two players taking turns for this game. */
+    open val offersTwoPlayers: Boolean = false
+    /** True if the control panel offers a left-handed stance for this game. */
+    open val offersHandedness: Boolean = false
 
     var phase = Phase.ATTRACT
         private set
@@ -178,7 +182,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
 
     /** Applies a difficulty change from the control panel (restarts to the title screen). */
     private fun syncDifficulty() {
-        val d = settings.difficulty
+        val d = settings.of(id).difficulty
         if (bestLoadedFor != d) {
             bestLoadedFor = d
             difficulty = d
@@ -377,4 +381,10 @@ object Shapes {
     const val ROUND_RECT = 28
     /** Soap bubble with a rainbow sheen; p1 = pop progress 0..1. */
     const val BUBBLE = 29
+    /** Basketball; p1 = spin angle. */
+    const val BASKETBALL = 30
+    /** Fruit; p1 = kind (0 melon, 1 orange, 2 apple, 3 lemon, 4 golden), p2 = 0 whole, 1 or 2 a half (cut along the sprite's y axis). */
+    const val FRUIT = 31
+    /** A prickly cactus ball (don't slice it). */
+    const val CACTUS = 32
 }

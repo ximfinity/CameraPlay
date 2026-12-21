@@ -25,17 +25,30 @@ class Prefs(context: Context) : ScoreStore {
         get() = p.getBoolean("firstRun", true)
         set(v) = p.edit().putBoolean("firstRun", v).apply()
 
-    fun load(settings: GameSettings) {
-        settings.difficulty = Difficulty.entries.firstOrNull { it.name == p.getString("difficulty", null) } ?: Difficulty.ROOKIE
-        settings.players = p.getInt("players", 1).coerceIn(1, 2)
+    /** Loads the camera window switch and each game's own settings ([gameIds]). */
+    fun load(settings: GameSettings, gameIds: List<String>) {
         settings.showCameraWindow = p.getBoolean("cameraWindow", true)
+        // Before settings were per game there was one difficulty for all games: start from it.
+        val oldDifficulty = p.getString("difficulty", null)
+        for (id in gameIds) {
+            val o = settings.of(id)
+            o.difficulty = Difficulty.entries.firstOrNull { it.name == (p.getString("difficulty/$id", null) ?: oldDifficulty) }
+                ?: Difficulty.ROOKIE
+            o.players = p.getInt("players/$id", if (id == "baseball") p.getInt("players", 1) else 1).coerceIn(1, 2)
+            o.leftHanded = p.getBoolean("leftHanded/$id", false)
+        }
     }
 
-    fun save(settings: GameSettings) {
+    fun saveCameraWindow(settings: GameSettings) {
+        p.edit().putBoolean("cameraWindow", settings.showCameraWindow).apply()
+    }
+
+    fun saveGame(settings: GameSettings, gameId: String) {
+        val o = settings.of(gameId)
         p.edit()
-            .putString("difficulty", settings.difficulty.name)
-            .putInt("players", settings.players)
-            .putBoolean("cameraWindow", settings.showCameraWindow)
+            .putString("difficulty/$gameId", o.difficulty.name)
+            .putInt("players/$gameId", o.players)
+            .putBoolean("leftHanded/$gameId", o.leftHanded)
             .apply()
     }
 

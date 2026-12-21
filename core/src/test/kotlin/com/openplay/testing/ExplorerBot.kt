@@ -48,20 +48,24 @@ class ExplorerBot(var poseHz: Float = 24f, var latencyNanos: Long = 60_000_000L)
         return latest
     }
 
+    /** Leaning sideways: the shoulders and head move this far (image widths) over still hips. */
+    var lean = 0f
+
     private fun pose(t: Long): BodyPose {
-        val cx = 0.5f + shiftX
+        val hx = 0.5f + shiftX
+        val cx = hx + lean
         val sh = SHOULDERS - duck
         val hip = HIPS - duck * 0.5f
         val p = HashMap<Joint, Pair<Float, Float>>()
         p[Joint.NOSE] = cx to sh + 0.14f
         p[Joint.LEFT_SHOULDER] = cx - 0.07f to sh
         p[Joint.RIGHT_SHOULDER] = cx + 0.07f to sh
-        p[Joint.LEFT_HIP] = cx - 0.05f to hip
-        p[Joint.RIGHT_HIP] = cx + 0.05f to hip
-        p[Joint.LEFT_KNEE] = cx - 0.06f to 0.2f
-        p[Joint.RIGHT_KNEE] = cx + 0.06f to 0.2f
-        p[Joint.LEFT_ANKLE] = cx - 0.06f to 0.06f
-        p[Joint.RIGHT_ANKLE] = cx + 0.06f to 0.06f
+        p[Joint.LEFT_HIP] = hx - 0.05f to hip
+        p[Joint.RIGHT_HIP] = hx + 0.05f to hip
+        p[Joint.LEFT_KNEE] = hx - 0.06f to 0.2f
+        p[Joint.RIGHT_KNEE] = hx + 0.06f to 0.2f
+        p[Joint.LEFT_ANKLE] = hx - 0.06f to 0.06f
+        p[Joint.RIGHT_ANKLE] = hx + 0.06f to 0.06f
         p[Joint.LEFT_WRIST] = left
         p[Joint.RIGHT_WRIST] = right
         p[Joint.LEFT_ELBOW] = (cx - 0.07f + left.first) / 2f - 0.02f to (sh + left.second) / 2f - 0.02f

@@ -9,7 +9,10 @@
     <string name="cast_help">Turn on Screen Cast / Smart View / Screen Mirroring and pick your TV, or plug the phone into the TV with an HDMI (USB-C) adapter. When the TV shows up as its own screen, OpenPlay plays there and this phone becomes the remote.</string>
     <string name="cast_settings_toast">Pick your TV in the list, then come back to OpenPlay</string>
     <string name="tv_pad_hint">Playing on %1$s.\n\nPoint the camera at the player. Tap here to start, or open the settings above.</string>
+    <string name="section_games">Game settings</string>
+    <string name="games_help">Each game keeps its own settings. Pick a game to change its own.</string>
     <string name="section_difficulty">Difficulty</string>
+    <string name="left_handed">Left-handed batter (bats from the other side)</string>
     <string name="rookie">Rookie · 5–7</string>
     <string name="all_star">All-Star · 8–10</string>
     <string name="pro">Pro · 11+</string>
