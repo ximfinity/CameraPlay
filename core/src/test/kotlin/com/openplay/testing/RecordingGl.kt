@@ -234,8 +234,7 @@ class RecordingGl(
 
     /** Art is logged once, when uploaded, scaled down to [ART_MAX] px so logs stay small. */
     override fun uploadImage(name: String): Float {
-        val file = File(artDir, "$name.png")
-        if (!file.isFile) return 0f
+        val file = listOf("$name.png", "$name.jpg").map { File(artDir, it) }.firstOrNull { it.isFile } ?: return 0f
         val src = javax.imageio.ImageIO.read(file) ?: return 0f
         val k = minOf(1.0, ART_MAX.toDouble() / maxOf(src.width, src.height))
         val w = maxOf(1, (src.width * k).toInt())

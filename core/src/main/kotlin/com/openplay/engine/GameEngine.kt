@@ -70,6 +70,7 @@ class GameEngine(
     fun requestHome() { homeRequested = true }
 
     private fun show(s: Screen) {
+        if (screen !== s) screen.releaseArt()
         screen = s
         atHome = s === home
         val body = frame.input.body

@@ -1,7 +1,7 @@
 package com.openplay.gl
 
 /**
- * Draws art files (`art/<name>.png`, generated cartoon art shipped with the app) as textured
+ * Draws art files (`art/<name>.png`, or `.jpg` for opaque backdrops, generated cartoon art shipped with the app) as textured
  * quads in screen units. Each file is decoded once per GL context, on first use; a missing file
  * is remembered too, so [has] is cheap and games can fall back to their drawn shapes.
  * GL thread only.
@@ -38,6 +38,15 @@ class ImageRenderer {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
             Entry(ids[0], aspect)
         }
+    }
+
+    /**
+     * Frees every decoded picture (they reload on next use). Called when its screen is left, so
+     * only the screen on show holds its art in memory.
+     */
+    fun release() {
+        for (e in cache.values) if (e != null) GLES30.glDeleteTextures(1, intArrayOf(e.texture), 0)
+        cache.clear()
     }
 
     /** True if the art file [name] exists. */

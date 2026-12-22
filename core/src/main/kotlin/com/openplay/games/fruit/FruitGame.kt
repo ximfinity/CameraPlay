@@ -26,13 +26,14 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
         "Don't touch the prickly cactus!"
     override val tagline = "Chop flying fruit with fast hands"
 
-    enum class Kind(val shade: Int, val points: Int, val radius: Float, val flesh: FloatArray) {
-        MELON(0, 15, 0.1f, floatArrayOf(0.95f, 0.25f, 0.3f)),
-        ORANGE(1, 10, 0.075f, floatArrayOf(1f, 0.65f, 0.15f)),
-        APPLE(2, 10, 0.07f, floatArrayOf(1f, 0.95f, 0.7f)),
-        LEMON(3, 10, 0.07f, floatArrayOf(1f, 0.95f, 0.4f)),
-        GOLDEN(4, 50, 0.07f, floatArrayOf(1f, 0.85f, 0.3f)),
-        CACTUS(-1, -25, 0.075f, floatArrayOf(0.4f, 0.8f, 0.4f)),
+    /** [art] names the sprite (`art/<art>.png`, and `<art>_half.png` for a cut half). */
+    enum class Kind(val shade: Int, val points: Int, val radius: Float, val flesh: FloatArray, val art: String) {
+        MELON(0, 15, 0.1f, floatArrayOf(0.95f, 0.25f, 0.3f), "fruit_melon"),
+        ORANGE(1, 10, 0.075f, floatArrayOf(1f, 0.65f, 0.15f), "fruit_orange"),
+        APPLE(2, 10, 0.07f, floatArrayOf(1f, 0.95f, 0.7f), "fruit_apple"),
+        LEMON(3, 10, 0.07f, floatArrayOf(1f, 0.95f, 0.4f), "fruit_lemon"),
+        GOLDEN(4, 50, 0.07f, floatArrayOf(1f, 0.85f, 0.3f), "fruit_golden"),
+        CACTUS(-1, -25, 0.075f, floatArrayOf(0.4f, 0.8f, 0.4f), "cactus_ball"),
     }
 
     class Fruit(var x: Float, var y: Float, var vx: Float, var vy: Float, val kind: Kind, var spin: Float, val spinRate: Float) {
@@ -266,14 +267,18 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
         for (h in halves) {
             val a = (1f - (h.age - 2f).coerceAtLeast(0f)).coerceIn(0f, 1f)
             if (h.kind == Kind.CACTUS) continue
+            // Half art shows one cut half; the other half is the same picture mirrored.
+            if (image(h.kind.art + "_half", h.x, h.y, h.kind.radius * 2.3f, a, angle = h.angle, flip = h.side == 2)) continue
             shape(Shapes.FRUIT, h.x, h.y, h.kind.radius, 1f, 1f, 1f, a, p1 = h.kind.shade.toFloat(), p2 = h.side.toFloat(), angle = h.angle)
         }
         for (f in fruits) {
             if (f.kind == Kind.CACTUS) {
+                if (image(f.kind.art, f.x, f.y, f.r * 2.5f, angle = sin(f.spin) * 0.4f)) continue
                 shape(Shapes.CACTUS, f.x, f.y, f.r * 1.15f, 1f, 1f, 1f, angle = f.spin * 0.3f)
                 continue
             }
             if (f.kind == Kind.GOLDEN) shape(Shapes.GLOW, f.x, f.y, f.r * 2.6f, 1f, 0.85f, 0.3f, 0.6f)
+            if (image(f.kind.art, f.x, f.y, f.r * 2.3f, angle = f.spin)) continue
             shape(Shapes.FRUIT, f.x, f.y, f.r, 1f, 1f, 1f, p1 = f.kind.shade.toFloat(), angle = f.spin)
             if (f.kind == Kind.APPLE) {
                 val sx = f.x - sin(f.spin) * f.r * 0.85f

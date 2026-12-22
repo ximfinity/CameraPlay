@@ -233,7 +233,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         val behind = s != null && s.t > 0.82f && (s.result == Result.SWISH || s.result == Result.IN || s.result == Result.SHORT)
         drawHoopBack()
         if (s != null && behind) drawBall(s)
-        drawHoopFront()
+        drawHoopFront(behind)
         drawAvatar(PLAYER, if (phase == Phase.PLAYING) 1f else 0.85f)
         if (s != null && !behind) drawBall(s)
         if (s == null) drawBallInHands()
@@ -242,23 +242,37 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     private fun drawBall(s: Shot) {
         ballAt(s, tmp)
         shape(Shapes.DISC, tmp[0], 0.04f, tmp[2] * 0.8f, 0f, 0f, 0f, 0.15f)
-        shape(Shapes.BASKETBALL, tmp[0], tmp[1], tmp[2], 1f, 1f, 1f, p1 = s.t * 9f)
+        ball(tmp[0], tmp[1], tmp[2], s.t * 9f)
+    }
+
+    /** The ball, as art if it ships (spinning by [spin] radians), else drawn. */
+    private fun ball(x: Float, y: Float, r: Float, spin: Float) {
+        if (image("basketball", x, y, r * 2.15f, angle = -spin)) return
+        shape(Shapes.BASKETBALL, x, y, r, 1f, 1f, 1f, p1 = spin)
     }
 
     private fun drawBallInHands() {
         val b = frame.input.body
         val lw = Joint.LEFT_WRIST.ordinal; val rw = Joint.RIGHT_WRIST.ordinal
         if (!frame.input.hasBody || !b.visible[lw] || !b.visible[rw]) {
-            shape(Shapes.BASKETBALL, aspect / 2f, 0.3f, BALL_R, 1f, 1f, 1f, p1 = frame.time)
+            ball(aspect / 2f, 0.3f, BALL_R, frame.time)
             return
         }
         val x = (b.sx[lw] + b.sx[rw]) / 2f
         val y = (b.sy[lw] + b.sy[rw]) / 2f + BALL_R * 0.6f
-        shape(Shapes.BASKETBALL, x, y, BALL_R, 1f, 1f, 1f, p1 = 0.3f)
+        ball(x, y, BALL_R, 0.3f)
     }
 
     private fun drawHoopBack() {
         val x = hoopX
+        val ia = imageAspect("hoop")
+        if (ia > 0f) {
+            // The art's rim spans HOOP_ART_RIM_W of its width at HOOP_ART_RIM_Y up from its bottom.
+            val h = RIM_R * 2f / (ia * HOOP_ART_RIM_W)
+            capsule(x, HOOP_Y + h * (1f - HOOP_ART_RIM_Y) - 0.01f, x, 0.98f, 0.012f, 0.35f, 0.35f, 0.4f)
+            image("hoop", x, HOOP_Y + h * (0.5f - HOOP_ART_RIM_Y), h)
+            return
+        }
         // Pole, backboard with its square, then the back of the rim and the net.
         capsule(x, HOOP_Y + 0.27f, x, 0.98f, 0.012f, 0.35f, 0.35f, 0.4f)
         panel(x, HOOP_Y + 0.12f, 0.36f, 0.22f, 0.012f, 0.96f, 0.97f, 1f, 0.95f, rim = 1f)
@@ -267,8 +281,10 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         capsule(x - RIM_R, HOOP_Y + 0.008f, x + RIM_R, HOOP_Y + 0.008f, 0.006f, 0.75f, 0.3f, 0.08f)
     }
 
-    private fun drawHoopFront() {
+    private fun drawHoopFront(ballInside: Boolean) {
         val x = hoopX
+        // With art, the net is in the picture; draw strands over the ball only while it drops through.
+        if (hasImage("hoop") && !ballInside && netShake <= 0f) return
         val shake = sin(frame.time * 40f) * 0.012f * netShake
         for (i in 0..6) {
             val u = -1f + i / 3f
@@ -289,6 +305,9 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         const val HOOP_Y = 0.66f
         const val RIM_R = 0.06f
         const val BALL_R = 0.055f
+        /** Where the rim is in `hoop.png`: its width as a share of the picture's, and height up from the bottom. */
+        const val HOOP_ART_RIM_W = 0.34f
+        const val HOOP_ART_RIM_Y = 0.3f
         const val ARC = 0.2f
         /** Upward hand speed (torsos a second) for a perfect shot, and the least that shoots. */
         const val PERFECT_PUSH = 4f

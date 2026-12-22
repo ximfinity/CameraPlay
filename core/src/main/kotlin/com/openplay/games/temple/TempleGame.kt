@@ -528,6 +528,8 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             }
             return
         }
+        if (scene == 0 && backdrop("bg_river")) return
+        if (scene == 1 && scrollingWall("bg_climb", climbShown * HOLD_GAP)) return
         sceneShader.use()
         sceneShader.set1f("uTime", frame.time)
         sceneShader.set1f("uAspect", aspect)
@@ -537,6 +539,24 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         sceneShader.set1f("uDoor", if (phase == Phase.PLAYING && stage == Stage.IDOL) door else 0f)
         sceneShader.set1f("uLean", shownLean * LANE_W)
         gl.drawFullscreen()
+    }
+
+    /**
+     * Fills the screen with art [name] scrolled down by [scroll] (screen heights), tiled
+     * upward with every other copy mirrored top to bottom so the seams always match.
+     */
+    private fun scrollingWall(name: String, scroll: Float): Boolean {
+        val ia = imageAspect(name)
+        if (ia <= 0f) return false
+        val h = maxOf(1f, aspect / ia)
+        val first = kotlin.math.floor((scroll - 0.5f * h) / h).toInt() - 1
+        for (k in first..first + 3) {
+            val y = 0.5f + k * h - scroll
+            if (y < -h || y > 1f + h) continue
+            val mirrored = k and 1 == 1
+            image(name, aspect / 2f, y, h, angle = if (mirrored) 3.1415927f else 0f, flip = mirrored)
+        }
+        return true
     }
 
     override fun drawWorld() {
@@ -568,6 +588,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         for (k in 0 until 3) {
             val x = aspect * (0.3f + k * 0.2f) + sin(frame.time * 0.3f + k) * 0.04f
             val y = 0.08f + k * 0.07f + sin(frame.time * 1.5f + k * 2f) * 0.006f
+            if (image("croc", x, y + 0.01f, 0.07f + k * 0.008f)) continue
             capsule(x - 0.05f, y, x + 0.05f, y - 0.004f, 0.016f, 0.25f, 0.45f, 0.2f)
             shape(Shapes.DISC, x - 0.03f, y + 0.014f, 0.012f, 0.3f, 0.5f, 0.22f)
             shape(Shapes.DISC, x - 0.03f, y + 0.017f, 0.005f, 1f, 0.9f, 0.3f)
@@ -576,9 +597,13 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         }
         val rx = raftX()
         val bob = sin(frame.time * 2f) * 0.005f
-        for (k in -2..2) capsule(rx - 0.16f, RAFT_Y + bob + k * 0.012f - 0.02f, rx + 0.16f, RAFT_Y + bob + k * 0.012f - 0.02f, 0.012f, 0.55f - k * 0.02f, 0.36f, 0.18f)
-        capsule(rx - 0.12f, RAFT_Y + bob - 0.05f, rx - 0.12f, RAFT_Y + bob + 0.01f, 0.008f, 0.4f, 0.25f, 0.12f)
-        capsule(rx + 0.12f, RAFT_Y + bob - 0.05f, rx + 0.12f, RAFT_Y + bob + 0.01f, 0.008f, 0.4f, 0.25f, 0.12f)
+        val raftArt = imageAspect("raft")
+        if (raftArt > 0f) image("raft", rx, RAFT_Y + bob - 0.02f, 0.36f / raftArt)
+        else {
+            for (k in -2..2) capsule(rx - 0.16f, RAFT_Y + bob + k * 0.012f - 0.02f, rx + 0.16f, RAFT_Y + bob + k * 0.012f - 0.02f, 0.012f, 0.55f - k * 0.02f, 0.36f, 0.18f)
+            capsule(rx - 0.12f, RAFT_Y + bob - 0.05f, rx - 0.12f, RAFT_Y + bob + 0.01f, 0.008f, 0.4f, 0.25f, 0.12f)
+            capsule(rx + 0.12f, RAFT_Y + bob - 0.05f, rx + 0.12f, RAFT_Y + bob + 0.01f, 0.008f, 0.4f, 0.25f, 0.12f)
+        }
         drawAvatar(EXPLORER)
         // The paddle dips on the side of the last stroke.
         val px = rx + paddleSide * 0.11f
@@ -601,6 +626,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             val next = i == climbed
             val done = i < climbed
             if (next) shape(Shapes.GLOW, x, y, 0.09f, 1f, 0.85f, 0.3f, 0.6f + 0.3f * sin(frame.time * 6f))
+            if (!image("handhold", x, y, 0.1f, r = if (done) 0.7f else 1f, g = if (done) 0.7f else 1f, b = if (done) 0.7f else 1f))
             panel(x, y, 0.1f, 0.055f, 0.02f, if (done) 0.45f else 0.62f, if (done) 0.42f else 0.55f, if (done) 0.38f else 0.42f, 1f, rim = 1f)
             if (next) {
                 shape(Shapes.HAND, x, y + 0.075f + 0.01f * sin(frame.time * 5f), 0.03f, 1f, 0.9f, 0.5f, 1f, p1 = if (side > 0) 1f else 0f)

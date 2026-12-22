@@ -272,6 +272,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             }
             Phase.PLAYING -> drawHud()
             Phase.OVER -> {
+                drawTrophy()
                 label(overMessage, aspect / 2f, 0.72f, 0.11f, 1f, 0.9f, 0.3f)
                 drawOverDetails()
                 if (newBest) label("NEW HIGH SCORE!", aspect / 2f, 0.43f, 0.07f, 0.5f, 1f, 0.6f)
@@ -286,6 +287,25 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             val fade = ((bn.seconds - bn.age) / 0.3f).coerceIn(0f, 1f)
             label(bn.text, aspect / 2f, 0.66f, 0.13f * pop, bn.r, bn.g, bn.b, fade)
             if (bn.sub.isNotEmpty()) label(bn.sub, aspect / 2f, 0.54f, 0.06f, 1f, 1f, 1f, fade)
+        }
+    }
+
+    /** The win screen's trophy (and a medal for a new high score) rising in behind the words. */
+    private fun drawTrophy() {
+        val k = (phaseTime / 0.6f).coerceIn(0f, 1f)
+        val ease = 1f - (1f - k) * (1f - k)
+        val glow = 0.5f + 0.5f * sin(phaseTime * 2.5f)
+        if (hasImage("trophy")) {
+            val x = aspect * 0.13f
+            val y = 0.42f + 0.02f * sin(phaseTime * 1.8f)
+            shape(Shapes.GLOW, x, y, 0.3f * ease, 1f, 0.85f, 0.35f, 0.35f + 0.2f * glow)
+            image("trophy", x, y - (1f - ease) * 0.3f, 0.38f * ease, ease)
+        }
+        if (newBest && hasImage("medal")) {
+            val x = aspect * 0.87f
+            val pop = 1f + 0.25f * kotlin.math.exp(-phaseTime * 5f) * cos(phaseTime * 18f)
+            shape(Shapes.GLOW, x, 0.45f, 0.22f * ease, 0.6f, 1f, 0.6f, 0.3f + 0.2f * glow)
+            image("medal", x, 0.45f, 0.26f * ease * pop, ease, angle = sin(phaseTime * 2f) * 0.12f)
         }
     }
 

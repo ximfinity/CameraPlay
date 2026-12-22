@@ -340,7 +340,7 @@ class GolfGame(settings: GameSettings, scores: ScoreStore) :
         val cx = sx(h.cupX); val cy = sy(h.cupY)
         shape(Shapes.DISC, cx, cy, cupRadius * 1.15f, 0.2f, 0.55f, 0.22f)
         shape(Shapes.DISC, cx, cy, cupRadius, 0.05f, 0.05f, 0.05f)
-        if (state != State.SUNK) {
+        if (state != State.SUNK && !image("golf_flag", cx, cy + 0.085f, 0.17f, angle = sin(frame.time * 1.7f) * 0.03f)) {
             capsule(cx, cy, cx, cy + 0.16f, 0.004f, 0.9f, 0.9f, 0.9f)
             val flap = sin(frame.time * 4f) * 0.005f
             capsule(cx, cy + 0.15f, cx + 0.06f, cy + 0.135f + flap, 0.015f, 1f, 0.25f, 0.25f)

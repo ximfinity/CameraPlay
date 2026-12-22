@@ -129,8 +129,9 @@ object AndroidGlBackend : GlBackend {
     override fun uploadImage(name: String): Float {
         val am = assets ?: return 0f
         val files = artFiles ?: (am.list("art")?.toSet() ?: emptySet()).also { artFiles = it }
-        if ("$name.png" !in files) return 0f
-        val bmp = am.open("art/$name.png").use { BitmapFactory.decodeStream(it) } ?: return 0f
+        // Sprites are PNG (they need transparency); opaque backdrops may be JPEG.
+        val file = listOf("$name.png", "$name.jpg").firstOrNull { it in files } ?: return 0f
+        val bmp = am.open("art/$file").use { BitmapFactory.decodeStream(it) } ?: return 0f
         ES.glPixelStorei(ES.GL_UNPACK_ALIGNMENT, 1)
         GLUtils.texImage2D(ES.GL_TEXTURE_2D, 0, bmp, 0) // Android uploads bitmaps premultiplied
         val aspect = bmp.width.toFloat() / bmp.height

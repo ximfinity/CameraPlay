@@ -147,6 +147,9 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         labels += Label(s, x, y, h, r, g, b, a, left = true)
     }
 
+    /** Frees this screen's decoded art; GL thread. It reloads if the screen is shown again. */
+    fun releaseArt() = art.release()
+
     /** True if the art file `art/<name>.png` ships with the app. Call while drawing. */
     protected fun hasImage(name: String) = art.has(name)
 

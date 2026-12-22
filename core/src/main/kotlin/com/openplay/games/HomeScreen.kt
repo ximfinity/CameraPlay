@@ -87,7 +87,12 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
 
     override fun drawScreen() {
         val cx = aspect / 2f
-        label("OpenPlay", cx, 0.88f, 0.13f, 1f, 0.88f, 0.3f)
+        val logo = imageAspect("logo_openplay")
+        if (logo > 0f) {
+            val h = minOf(0.17f, aspect * 0.46f / logo)
+            shape(Shapes.GLOW, cx, 0.885f, h * 1.6f, 1f, 0.9f, 0.5f, 0.18f + 0.06f * sin(frame.time * 1.5f))
+            image("logo_openplay", cx, 0.885f + 0.006f * sin(frame.time * 1.2f), h)
+        } else label("OpenPlay", cx, 0.88f, 0.13f, 1f, 0.88f, 0.3f)
         val input = frame.input
         val advice = input.coach.advice
         val msg = when {
