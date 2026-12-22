@@ -297,15 +297,15 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         val glow = 0.5f + 0.5f * sin(phaseTime * 2.5f)
         if (hasImage("trophy")) {
             val x = aspect * 0.13f
-            val y = 0.42f + 0.02f * sin(phaseTime * 1.8f)
+            val y = 0.56f + 0.02f * sin(phaseTime * 1.8f)
             shape(Shapes.GLOW, x, y, 0.3f * ease, 1f, 0.85f, 0.35f, 0.35f + 0.2f * glow)
             image("trophy", x, y - (1f - ease) * 0.3f, 0.38f * ease, ease)
         }
         if (newBest && hasImage("medal")) {
             val x = aspect * 0.87f
             val pop = 1f + 0.25f * kotlin.math.exp(-phaseTime * 5f) * cos(phaseTime * 18f)
-            shape(Shapes.GLOW, x, 0.45f, 0.22f * ease, 0.6f, 1f, 0.6f, 0.3f + 0.2f * glow)
-            image("medal", x, 0.45f, 0.26f * ease * pop, ease, angle = sin(phaseTime * 2f) * 0.12f)
+            shape(Shapes.GLOW, x, 0.56f, 0.22f * ease, 0.6f, 1f, 0.6f, 0.3f + 0.2f * glow)
+            image("medal", x, 0.56f, 0.26f * ease * pop, ease, angle = sin(phaseTime * 2f) * 0.12f)
         }
     }
 

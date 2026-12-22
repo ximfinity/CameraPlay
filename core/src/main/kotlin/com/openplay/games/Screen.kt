@@ -32,7 +32,7 @@ abstract class Screen(val id: String, val title: String, protected val settings:
 
     protected var aspect = 16f / 9f
         private set
-    protected val rng = Random(Random.nextLong())
+    protected val rng = Random(nextSeed())
     protected lateinit var frame: FrameState
         private set
     protected lateinit var gl: GlResources
@@ -402,3 +402,20 @@ class HoverButton(val holdSeconds: Float = 1.2f) {
         progress = 0f
     }
 }
+
+/**
+ * Seeds for each screen's random numbers. Tests set [ScreenSeeds.fixed] so every run plays out
+ * the same; the app leaves it null and gets fresh randomness each time.
+ */
+object ScreenSeeds {
+    @Volatile var fixed: Long? = null
+        private set
+    private val count = java.util.concurrent.atomic.AtomicLong()
+
+    /** From now on, screens get seeds counted from [seed] (null: random again). */
+    fun reset(seed: Long?) { fixed = seed; count.set(0) }
+    internal fun next(): Long = fixed?.let { it + count.incrementAndGet() * 7919L } ?: Random.nextLong()
+}
+
+private fun nextSeed() = ScreenSeeds.next()
+

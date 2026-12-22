@@ -626,7 +626,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             val next = i == climbed
             val done = i < climbed
             if (next) shape(Shapes.GLOW, x, y, 0.09f, 1f, 0.85f, 0.3f, 0.6f + 0.3f * sin(frame.time * 6f))
-            if (!image("handhold", x, y, 0.1f, r = if (done) 0.7f else 1f, g = if (done) 0.7f else 1f, b = if (done) 0.7f else 1f))
+            if (!image("handhold", x, y, 0.14f, r = if (done) 0.7f else 1f, g = if (done) 0.7f else 1f, b = if (done) 0.7f else 1f))
             panel(x, y, 0.1f, 0.055f, 0.02f, if (done) 0.45f else 0.62f, if (done) 0.42f else 0.55f, if (done) 0.38f else 0.42f, 1f, rim = 1f)
             if (next) {
                 shape(Shapes.HAND, x, y + 0.075f + 0.01f * sin(frame.time * 5f), 0.03f, 1f, 0.9f, 0.5f, 1f, p1 = if (side > 0) 1f else 0f)

@@ -126,17 +126,26 @@ outs, player 2 steps up (raise both hands when ready) and the game ends with the
 
 ## Game art
 
-The cartoon art in `app/src/main/assets/art/` was generated with Arcads (Nano Banana) and
-compressed to 256-colour PNGs (about 2.4 MB in all). To change a picture, replace the PNG with the
-same name. Delete a file and the game goes back to drawing that piece in code. Sprites need transparent backgrounds; backdrops are 16:9 and fill the
-screen.
+The cartoon art in `app/src/main/assets/art/` was generated with Arcads (Nano Banana) in two
+rounds. Sprites are transparent PNGs, palette-compressed with libimagequant; backdrops are 16:9
+JPEGs at 2560x1440 (about 11 MB in all). To add or replace art, put full-size PNGs in a folder and run
+`python3 tools/art/import_art.py <folder> [names...]`, which sizes and compresses them. Delete a
+file and the game goes back to drawing that piece in code. Each screen frees its pictures when
+you leave it, so only one screen's art is in memory at a time.
 
 | file | where |
 |---|---|
-| `bg_home`, `tile_baseball`, `tile_temple`, `tile_bubbles`, `hand_cursor` | home screen and hand cursor |
+| `logo_openplay`, `bg_home`, `tile_*` (one per game), `hand_cursor` | home screen and hand cursor |
+| `trophy`, `medal` | every game's end screen (the medal for a new high score) |
 | `pitcher`, `fielder`, `target_50`, `target_100`, `target_200`, `target_300` | Batter Up! |
-| `bg_idol`, `idol_base`, `idol_legs`, `idol_body`, `idol_arms`, `idol_head`, `idol_full`, `gem`, `rock`, `log` | Temple Quest |
+| `bg_idol`, `bg_river`, `bg_climb`, `idol_base`, `idol_legs`, `idol_body`, `idol_arms`, `idol_head`, `idol_full`, `gem`, `rock`, `log`, `raft`, `croc`, `handhold` | Temple Quest (`bg_climb` scrolls, mirrored to tile) |
 | `bg_meadow` | Bubble Pop |
+| `bg_gym`, `basketball`, `hoop` | Hoop Shot |
+| `bg_fruit`, `fruit_melon`, `fruit_orange`, `fruit_apple`, `fruit_lemon`, `fruit_golden`, `cactus_ball`, `fruit_<kind>_half` (optional) | Fruit Chop |
+| `bg_golf`, `golf_flag` | Mini Golf |
+
+The launcher icon (`res/mipmap-*/ic_launcher_art.png`, an adaptive icon) and
+`docs/play_store_icon_512.png` are cut from the generated `app_icon.png`.
 
 Moving scenes (the ballpark, river, cliff and corridor) keep their animated shader backdrops,
 so the player can still see themselves move.

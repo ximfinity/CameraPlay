@@ -306,8 +306,8 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         const val RIM_R = 0.06f
         const val BALL_R = 0.055f
         /** Where the rim is in `hoop.png`: its width as a share of the picture's, and height up from the bottom. */
-        const val HOOP_ART_RIM_W = 0.34f
-        const val HOOP_ART_RIM_Y = 0.3f
+        const val HOOP_ART_RIM_W = 0.41f
+        const val HOOP_ART_RIM_Y = 0.41f
         const val ARC = 0.2f
         /** Upward hand speed (torsos a second) for a perfect shot, and the least that shoots. */
         const val PERFECT_PUSH = 4f

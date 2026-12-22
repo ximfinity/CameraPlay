@@ -40,6 +40,8 @@ class Harness(
 
     init {
         GLES30.backend = gl
+        // Every harness plays out the same way, whatever ran before it.
+        com.openplay.games.ScreenSeeds.reset(SEED)
         for (id in GAME_IDS) settings.of(id).difficulty = difficulty
         engine = GameEngine(
             sound,
@@ -81,6 +83,8 @@ class Harness(
 
     companion object {
         const val FRAME_NANOS = 16_666_667L
+        /** Seed for the games' random numbers in tests. */
+        const val SEED = 20261222L
         /** Every game, so a difficulty given to the harness applies to all of them. */
         val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf")
         /** The shaders ship as Android assets; tests read the same files. */
