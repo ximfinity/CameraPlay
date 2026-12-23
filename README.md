@@ -23,10 +23,20 @@ sound) behind a small GL facade, with a thin Android shell for the camera, ML Ki
 
 The app opens on a menu of games, played with no remote: **raise a hand** and a glowing hand
 cursor follows it (your arm's reach covers the whole TV), then **hold it over a game** until its
-ring fills. Every game's title screen has a **Home** button in the corner that works the same way,
-and the phone's Back button also returns to the menu. On the phone itself, tapping works too.
+ring fills. Every game's title screen shows its **best standing position** (and repeats it during
+the 3-2-1 countdown) along with a **Home** button in the corner. At any point — even mid-game —
+**cross both arms in an X across your chest** and hold briefly to exit straight back to the home
+screen hands-free. The phone's Back button and tapping also work.
 
 ![home](docs/screenshots/28_home_six_games.jpg)
+
+## Dance Party!
+
+A cartoon dance coach grooves on a glowing neon stage to a beat-synced synthesized pop song,
+striking a sequence of dance moves (Hands Up, Airplane, Reach Left/Right, Super Flex, Disco
+Left/Right, Drop Low). Mirror the coach's moves before the 4-beat bar finishes to fill your
+spotlight meter and score **Good**, **Great**, or **Perfect** with streak bonuses. Tempo and
+move variety scale across Rookie, All-Star, and Pro.
 
 ## Temple Quest
 

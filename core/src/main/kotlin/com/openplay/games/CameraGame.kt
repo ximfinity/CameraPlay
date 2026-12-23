@@ -21,6 +21,8 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
 
     /** Instructions shown on the attract screen; use \n for line breaks. */
     protected abstract val howToPlay: String
+    /** Best standing position and ready stance for this game, shown at the start of the game. */
+    protected open val bestPosition: String = "Stand centered 2-3 m back, facing the TV with your whole body in view."
     /** One line for the home screen's tile. */
     open val tagline: String = ""
     /** True if the control panel offers two players taking turns for this game. */
@@ -38,13 +40,16 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         private set
     protected var difficulty = Difficulty.ROOKIE
         private set
-    /** Set when the player picks Home; the engine goes back to the menu and clears it. */
+    /** Set when the player picks Home (or holds the exit gesture); the engine goes back to the menu and clears it. */
     var wantsHome = false
+    /** 0..1 progress of the hands-free X-arms exit gesture. */
+    val exitProgress get() = (exitHold / EXIT_HOLD).coerceIn(0f, 1f)
 
     private var overMessage = ""
     private var newBest = false
     private var lastCount = -1
     private var startHold = 0f
+    private var exitHold = 0f
     private var pendingFanfare = -1f
     private var bestLoadedFor: Difficulty? = null
     private var shownScore = 0
@@ -62,6 +67,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         super.onShow()
         if (phase != Phase.ATTRACT) setPhase(Phase.ATTRACT)
         wantsHome = false
+        exitHold = 0f
         homeButton.reset()
     }
 
@@ -104,16 +110,77 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     /** Colors and hat of the cartoon kid drawn for the player. */
     class Avatar(
         val shirt: FloatArray, val pants: FloatArray, val hat: FloatArray,
-        /** 0 = baseball cap, 1 = explorer's hat. */
+        /** 0 = baseball cap, 1 = explorer's hat, 2 = hair + dance headphones. */
         val hatStyle: Int = 0,
         val skin: FloatArray = floatArrayOf(0.96f, 0.78f, 0.62f),
+        val hair: FloatArray = floatArrayOf(0.32f, 0.2f, 0.12f),
     )
+
+    /**
+     * Draws a friendly, well-proportioned cartoon head (ears, eyes with highlights, eyebrows,
+     * rosy cheeks, curved smile, hair, and hat/headphones cleanly above the forehead).
+     */
+    protected fun drawCharacterHead(headX: Float, headY: Float, hr: Float, look: Avatar, alpha: Float = 1f, excited: Boolean = false) {
+        val sk = look.skin
+        val hc = look.hat
+        val hrCol = look.hair
+        // Back hair gives soft volume behind the ears and temples.
+        shape(Shapes.DISC, headX, headY + hr * 0.16f, hr * 1.03f, hrCol[0], hrCol[1], hrCol[2], alpha)
+        // Ears on both sides of the head.
+        shape(Shapes.DISC, headX - hr * 0.94f, headY - hr * 0.03f, hr * 0.24f, sk[0] * 0.92f, sk[1] * 0.92f, sk[2] * 0.92f, alpha)
+        shape(Shapes.DISC, headX + hr * 0.94f, headY - hr * 0.03f, hr * 0.24f, sk[0] * 0.92f, sk[1] * 0.92f, sk[2] * 0.92f, alpha)
+        // Face.
+        shape(Shapes.DISC, headX, headY, hr, sk[0], sk[1], sk[2], alpha)
+        // Soft rosy cheeks.
+        shape(Shapes.DISC, headX - hr * 0.56f, headY - hr * 0.2f, hr * 0.19f, 0.96f, 0.52f, 0.54f, 0.28f * alpha)
+        shape(Shapes.DISC, headX + hr * 0.56f, headY - hr * 0.2f, hr * 0.19f, 0.96f, 0.52f, 0.54f, 0.28f * alpha)
+        // Expressive eyes: sclera, dark pupils, and bright catchlights.
+        for (side in listOf(-1f, 1f)) {
+            val ex = headX + side * hr * 0.34f
+            val ey = headY + hr * 0.06f
+            shape(Shapes.DISC, ex, ey, hr * 0.2f, 1f, 1f, 1f, alpha)
+            shape(Shapes.DISC, ex, ey - hr * 0.01f, hr * 0.115f, 0.12f, 0.12f, 0.16f, alpha)
+            shape(Shapes.DISC, ex - hr * 0.045f, ey + hr * 0.055f, hr * 0.045f, 1f, 1f, 1f, alpha)
+        }
+        // Eyebrows cleanly above the eyes.
+        val browLift = if (excited) hr * 0.05f else 0f
+        capsule(headX - hr * 0.5f, headY + hr * 0.31f + browLift, headX - hr * 0.18f, headY + hr * 0.34f + browLift, hr * 0.045f, hrCol[0], hrCol[1], hrCol[2], alpha)
+        capsule(headX + hr * 0.18f, headY + hr * 0.34f + browLift, headX + hr * 0.5f, headY + hr * 0.31f + browLift, hr * 0.045f, hrCol[0], hrCol[1], hrCol[2], alpha)
+        // Cute little nose.
+        shape(Shapes.DISC, headX, headY - hr * 0.12f, hr * 0.075f, sk[0] * 0.85f, sk[1] * 0.85f, sk[2] * 0.85f, alpha)
+        // Happy curved smile.
+        val smileCurve = if (excited) 0.72f else 0.52f
+        shape(Shapes.SMILE, headX, headY - hr * 0.34f, hr * 0.4f, 0.58f, 0.2f, 0.22f, alpha, p1 = 0.17f, p2 = smileCurve)
+
+        // Hat or hair + headphones, sitting cleanly above the forehead (never covering the eyes).
+        when (look.hatStyle) {
+            1 -> { // Explorer's hat
+                shape(Shapes.DOME, headX, headY + hr * 0.48f, hr * 0.96f, hc[0], hc[1], hc[2], alpha, p1 = 0.82f, p2 = 0f)
+                capsule(headX - hr * 0.88f, headY + hr * 0.54f, headX + hr * 0.88f, headY + hr * 0.54f, hr * 0.085f, 0.36f, 0.22f, 0.12f, alpha)
+                capsule(headX - hr * 1.45f, headY + hr * 0.46f, headX + hr * 1.45f, headY + hr * 0.46f, hr * 0.11f, hc[0] * 0.86f, hc[1] * 0.86f, hc[2] * 0.86f, alpha)
+            }
+            2 -> { // Hair bangs + sporty dance headphones
+                shape(Shapes.DOME, headX, headY + hr * 0.42f, hr * 1.05f, hrCol[0], hrCol[1], hrCol[2], alpha, p1 = 0.78f, p2 = -0.14f)
+                // Headphone headband arching over the crown.
+                shape(Shapes.DOME, headX, headY + hr * 0.54f, hr * 1.15f, hc[0], hc[1], hc[2], alpha, p1 = 0.72f, p2 = 0f)
+                shape(Shapes.DOME, headX, headY + hr * 0.5f, hr * 1.0f, hrCol[0], hrCol[1], hrCol[2], alpha, p1 = 0.68f, p2 = -0.1f)
+                // Ear cups on both sides.
+                panel(headX - hr * 1.08f, headY + hr * 0.02f, hr * 0.34f, hr * 0.62f, hr * 0.14f, hc[0], hc[1], hc[2], alpha, rim = 0.8f)
+                panel(headX + hr * 1.08f, headY + hr * 0.02f, hr * 0.34f, hr * 0.62f, hr * 0.14f, hc[0], hc[1], hc[2], alpha, rim = 0.8f)
+            }
+            else -> { // Baseball cap
+                shape(Shapes.DOME, headX, headY + hr * 0.43f, hr * 1.04f, hc[0], hc[1], hc[2], alpha, p1 = 0.78f, p2 = -0.1f)
+                shape(Shapes.DISC, headX, headY + hr * 1.22f, hr * 0.1f, hc[0] * 0.82f, hc[1] * 0.82f, hc[2] * 0.82f, alpha)
+                capsule(headX - hr * 0.92f, headY + hr * 0.44f, headX + hr * 1.28f, headY + hr * 0.4f, hr * 0.105f, hc[0] * 0.82f, hc[1] * 0.82f, hc[2] * 0.82f, alpha)
+            }
+        }
+    }
 
     /**
      * Draws the player as a cartoon kid, posed like them, where [com.openplay.pose.BodyMapper]
      * put their body on screen.
      */
-    protected fun drawAvatar(look: Avatar, alpha: Float = 1f) {
+    protected fun drawAvatar(look: Avatar, alpha: Float = 1f, excited: Boolean = false) {
         val input = frame.input
         if (!input.hasBody) return
         val body = input.body
@@ -136,7 +203,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         val hy = if (ok(lh) && ok(rh)) (y(lh) + y(rh)) / 2f else ny - t
         val shoe = floatArrayOf(0.15f, 0.12f, 0.12f)
 
-        // Legs, then the body, then arms in front.
+        // Legs, then short neck behind the collar, then torso, head, and arms in front.
         stick(lh, Joint.LEFT_KNEE, t * 0.1f, look.pants); stick(Joint.LEFT_KNEE, Joint.LEFT_ANKLE, t * 0.09f, look.pants)
         stick(rh, Joint.RIGHT_KNEE, t * 0.1f, look.pants); stick(Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE, t * 0.09f, look.pants)
         for (a in listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) if (ok(a)) {
@@ -144,27 +211,22 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             capsule(x(a), y(a) - t * 0.03f, x(a) + side * t * 0.12f, y(a) - t * 0.05f, t * 0.06f, shoe[0], shoe[1], shoe[2], alpha)
         }
         if (ok(lh) && ok(rh)) capsule(x(lh), y(lh), x(rh), y(rh), t * 0.12f, look.pants[0], look.pants[1], look.pants[2], alpha)
+
         val width = (hypot(x(ls) - x(rs), y(ls) - y(rs)) * 0.45f).coerceIn(t * 0.2f, t * 0.42f)
-        capsule(nx, ny - width * 0.25f, hx, hy + width * 0.2f, width, look.shirt[0], look.shirt[1], look.shirt[2], alpha)
-        // Head and hat.
+        val collarY = ny + width * 0.65f
+        val hr = t * 0.23f
         val n = Joint.NOSE
-        val headX = if (ok(n)) x(n) else nx
-        val headY = if (ok(n)) y(n) + t * 0.05f else ny + t * 0.38f
-        val hr = t * 0.2f
-        capsule(nx, ny, headX, headY, t * 0.07f, look.skin[0] * 0.9f, look.skin[1] * 0.9f, look.skin[2] * 0.9f, alpha)
-        shape(Shapes.DISC, headX, headY, hr, look.skin[0], look.skin[1], look.skin[2], alpha)
-        shape(Shapes.DISC, headX - hr * 0.35f, headY + hr * 0.05f, hr * 0.12f, 0.1f, 0.1f, 0.1f, alpha)
-        shape(Shapes.DISC, headX + hr * 0.35f, headY + hr * 0.05f, hr * 0.12f, 0.1f, 0.1f, 0.1f, alpha)
-        capsule(headX - hr * 0.3f, headY - hr * 0.42f, headX + hr * 0.3f, headY - hr * 0.42f, hr * 0.07f, 0.6f, 0.2f, 0.2f, alpha)
-        val hc = look.hat
-        if (look.hatStyle == 1) {
-            capsule(headX - hr * 1.45f, headY + hr * 0.45f, headX + hr * 1.45f, headY + hr * 0.45f, hr * 0.14f, hc[0] * 0.85f, hc[1] * 0.85f, hc[2] * 0.85f, alpha)
-            shape(Shapes.DISC, headX, headY + hr * 0.62f, hr * 0.78f, hc[0], hc[1], hc[2], alpha)
-            capsule(headX - hr * 0.7f, headY + hr * 0.55f, headX + hr * 0.7f, headY + hr * 0.55f, hr * 0.1f, 0.35f, 0.22f, 0.12f, alpha)
-        } else {
-            shape(Shapes.DISC, headX, headY + hr * 0.45f, hr * 0.85f, hc[0], hc[1], hc[2], alpha)
-            capsule(headX, headY + hr * 0.4f, headX + hr * 1.3f, headY + hr * 0.3f, hr * 0.14f, hc[0] * 0.8f, hc[1] * 0.8f, hc[2] * 0.8f, alpha)
-        }
+        val headX = nx + (if (ok(n)) x(n) - nx else 0f).coerceIn(-t * 0.15f, t * 0.15f)
+        // Keep the head snugly proportioned above the collar while preserving subtle head nod/bob.
+        val noseLift = if (ok(n)) ((y(n) - ny) - t * 0.48f).coerceIn(-t * 0.04f, t * 0.05f) else 0f
+        val headY = collarY + hr * 1.16f + noseLift
+
+        // Short neck drawn behind the shirt collar so it never overlaps the chest.
+        capsule(nx, collarY - t * 0.05f, headX, headY - hr * 0.45f, t * 0.072f, look.skin[0] * 0.9f, look.skin[1] * 0.9f, look.skin[2] * 0.9f, alpha)
+        // Torso / shirt.
+        capsule(nx, ny - width * 0.35f, hx, hy + width * 0.2f, width, look.shirt[0], look.shirt[1], look.shirt[2], alpha)
+        // Head and hat.
+        drawCharacterHead(headX, headY, hr, look, alpha, excited)
         // Arms: sleeve to the elbow, then skin, then a hand.
         stick(ls, Joint.LEFT_ELBOW, t * 0.085f, look.shirt); stick(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, t * 0.07f, look.skin)
         stick(rs, Joint.RIGHT_ELBOW, t * 0.085f, look.shirt); stick(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, t * 0.07f, look.skin)
@@ -195,10 +257,26 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         phaseTime += dt
         syncDifficulty()
         val input = frame.input
+
+        // Hands-free exit gesture: hold arms crossed in an X over the chest to return Home from any phase.
+        if (shownFor > 0.8f && input.hasBody && input.body.armsCrossed()) {
+            val wasVisible = exitHold >= EXIT_SHOW_DELAY
+            exitHold += dt
+            if (!wasVisible && exitHold >= EXIT_SHOW_DELAY) frame.sound.play(Sfx.CLICK, 0.5f)
+            if (exitHold >= EXIT_HOLD) {
+                exitHold = 0f
+                frame.sound.play(Sfx.CHIME, 0.7f)
+                wantsHome = true
+                return
+            }
+        } else {
+            exitHold = (exitHold - dt * 2.5f).coerceAtLeast(0f)
+        }
+
         val wantsStart = input.taps > 0 || input.body.handsUp() && input.hasBody
 
         if (phase == Phase.ATTRACT || phase == Phase.OVER) {
-            val inside = cursorIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1) && !input.body.handsUp()
+            val inside = cursorIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1) && !input.body.handsUp() && exitHold < EXIT_SHOW_DELAY
             val tapped = tappedIn(HOME_X0, HOME_Y0, HOME_X1, HOME_Y1)
             if (homeButton.update(inside, tapped, dt)) {
                 frame.sound.play(Sfx.CLICK)
@@ -266,11 +344,15 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             Phase.COUNTDOWN -> {
                 val n = 3 - phaseTime.toInt()
                 val k = phaseTime % 1f
-                label(n.coerceAtLeast(1).toString(), aspect / 2f, 0.62f, 0.26f * (1.3f - 0.3f * k), 1f, 1f, 1f, 1f - k * 0.5f)
-                label("Get ready!", aspect / 2f, 0.86f, 0.07f, 0.6f, 1f, 0.7f)
+                label(n.coerceAtLeast(1).toString(), aspect / 2f, 0.5f, 0.24f * (1.3f - 0.3f * k), 1f, 1f, 1f, 1f - k * 0.5f)
+                label("Get ready!", aspect / 2f, 0.8f, 0.06f, 0.6f, 1f, 0.7f)
+                drawCountdownPositionTip()
                 drawHud()
             }
-            Phase.PLAYING -> drawHud()
+            Phase.PLAYING -> {
+                drawHud()
+                drawExitHint()
+            }
             Phase.OVER -> {
                 drawTrophy()
                 label(overMessage, aspect / 2f, 0.72f, 0.11f, 1f, 0.9f, 0.3f)
@@ -282,12 +364,60 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         }
         if (phase == Phase.ATTRACT || phase == Phase.OVER) drawHomeButton()
 
-        banner?.let { bn ->
-            val pop = 1f + 0.4f * kotlin.math.exp(-bn.age * 8f) * cos(bn.age * 20f)
-            val fade = ((bn.seconds - bn.age) / 0.3f).coerceIn(0f, 1f)
-            label(bn.text, aspect / 2f, 0.66f, 0.13f * pop, bn.r, bn.g, bn.b, fade)
-            if (bn.sub.isNotEmpty()) label(bn.sub, aspect / 2f, 0.54f, 0.06f, 1f, 1f, 1f, fade)
+        if (exitHold < EXIT_SHOW_DELAY) {
+            banner?.let { bn ->
+                val pop = 1f + 0.4f * kotlin.math.exp(-bn.age * 8f) * cos(bn.age * 20f)
+                val fade = ((bn.seconds - bn.age) / 0.3f).coerceIn(0f, 1f)
+                label(bn.text, aspect / 2f, 0.66f, 0.13f * pop, bn.r, bn.g, bn.b, fade)
+                if (bn.sub.isNotEmpty()) label(bn.sub, aspect / 2f, 0.54f, 0.06f, 1f, 1f, 1f, fade)
+            }
+        } else {
+            drawExitOverlay()
         }
+    }
+
+    /** Shows the game's best-position reminder during the 3-2-1 countdown. */
+    private fun drawCountdownPositionTip() {
+        val cx = aspect / 2f
+        val tipLines = bestPosition.split('\n').mapIndexed { i, line -> if (i == 0) "Best position: $line" else line }
+        val fontH = 0.032f
+        val maxW = tipLines.maxOf { labelWidth(it, fontH) }
+        val pillW = (maxW + 0.12f).coerceIn(0.8f, aspect - 0.1f)
+        val h = 0.062f + (tipLines.size - 1) * 0.038f
+        val y = 0.71f
+        panel(cx, y, pillW, h, 0.022f, 0.05f, 0.1f, 0.18f, 0.8f, rim = 0.7f)
+        tipLines.forEachIndexed { i, line ->
+            val ly = y + (tipLines.size - 1) * 0.019f - i * 0.038f
+            label(line, cx, ly, fontH, 0.75f, 1f, 0.82f)
+        }
+    }
+
+    /** Unobtrusive reminder in the bottom-right corner that crossing arms exits to Home. */
+    private fun drawExitHint() {
+        val w = 0.28f
+        val cx = aspect - w / 2f - 0.025f
+        val cy = 0.05f
+        panel(cx, cy, w, 0.055f, 0.018f, 0.05f, 0.08f, 0.15f, 0.55f, rim = 0.4f)
+        // Little X icon on the left side of the pill.
+        val ix = cx - w / 2f + 0.03f
+        capsule(ix - 0.012f, cy - 0.012f, ix + 0.012f, cy + 0.012f, 0.0035f, 1f, 0.8f, 0.4f, 0.9f)
+        capsule(ix - 0.012f, cy + 0.012f, ix + 0.012f, cy - 0.012f, 0.0035f, 1f, 0.8f, 0.4f, 0.9f)
+        labelLeft("X arms: Home", ix + 0.022f, cy, 0.03f, 0.9f, 0.93f, 1f, 0.85f)
+    }
+
+    /** Progress ring shown while the player holds their arms crossed in an X to go Home. */
+    private fun drawExitOverlay() {
+        val cx = aspect / 2f
+        val cy = 0.5f
+        val p = ((exitHold - EXIT_SHOW_DELAY) / (EXIT_HOLD - EXIT_SHOW_DELAY)).coerceIn(0f, 1f)
+        panel(cx, cy, 0.62f, 0.34f, 0.035f, 0.06f, 0.09f, 0.18f, 0.9f, rim = 1f)
+        shape(Shapes.RING, cx, cy + 0.03f, 0.075f, 1f, 1f, 1f, 0.25f, p1 = 0.12f)
+        shape(Shapes.PROGRESS, cx, cy + 0.03f, 0.075f, 1f, 0.78f, 0.3f, 1f, p1 = p)
+        // Crossed arms X icon inside the progress ring.
+        capsule(cx - 0.028f, cy + 0.002f, cx + 0.028f, cy + 0.058f, 0.008f, 1f, 0.88f, 0.45f)
+        capsule(cx - 0.028f, cy + 0.058f, cx + 0.028f, cy + 0.002f, 0.008f, 1f, 0.88f, 0.45f)
+        label("Going Home...", cx, cy - 0.085f, 0.048f, 1f, 0.95f, 0.75f)
+        label("Keep arms crossed in an X", cx, cy - 0.13f, 0.032f, 0.85f, 0.9f, 1f, 0.9f)
     }
 
     /** The win screen's trophy (and a medal for a new high score) rising in behind the words. */
@@ -336,16 +466,41 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     }
 
     private fun drawAttract() {
-        label(title, aspect / 2f, 0.84f, 0.14f, 1f, 0.9f, 0.3f)
-        howToPlay.split('\n').forEachIndexed { i, line ->
-            label(line, aspect / 2f, 0.69f - i * 0.065f, 0.05f, 0.95f, 0.95f, 1f)
+        val cx = aspect / 2f
+        label(title, cx, 0.88f, 0.12f, 1f, 0.9f, 0.3f)
+        val meta = if (best > 0) "${difficulty.label} (${difficulty.ages})  ·  Best $best" else "${difficulty.label} (${difficulty.ages})"
+        label(meta, cx, 0.785f, 0.04f, 0.65f, 1f, 0.75f)
+
+        // Translucent backing card for instructions + best standing position so text reads cleanly over any art.
+        val howLines = howToPlay.split('\n')
+        val posLines = bestPosition.split('\n').mapIndexed { i, line -> if (i == 0) "Best position: $line" else line }
+        val howFont = 0.041f
+        val posFont = 0.032f
+        val neededW = maxOf(
+            howLines.maxOf { labelWidth(it, howFont) } + 0.14f,
+            posLines.maxOf { labelWidth(it, posFont) } + 0.18f,
+        )
+        val cardW = neededW.coerceIn(1.1f, aspect - 0.08f)
+        val cardTop = 0.735f
+        val cardBot = 0.39f
+        val cardY = (cardTop + cardBot) / 2f
+        panel(cx, cardY, cardW, cardTop - cardBot, 0.03f, 0.05f, 0.08f, 0.16f, 0.74f, rim = 0.65f)
+
+        howLines.forEachIndexed { i, line ->
+            label(line, cx, 0.685f - i * 0.054f, howFont, 0.96f, 0.97f, 1f)
         }
-        label("${difficulty.label} (${difficulty.ages})", aspect / 2f, 0.49f, 0.045f, 0.6f, 1f, 0.7f)
-        if (best > 0) label("High score $best", aspect / 2f, 0.43f, 0.04f, 0.8f, 0.8f, 0.8f)
+
+        // Highlighted Best Position callout at the bottom of the card.
+        val posH = 0.068f + (posLines.size - 1) * 0.038f
+        val posY = cardBot + 0.018f + posH / 2f
+        panel(cx, posY, cardW - 0.06f, posH, 0.02f, 0.1f, 0.26f, 0.2f, 0.84f, rim = 0.85f)
+        posLines.forEachIndexed { i, line ->
+            val ly = posY + (posLines.size - 1) * 0.019f - i * 0.038f
+            label(line, cx, ly, posFont, 0.75f, 1f, 0.82f)
+        }
 
         // Start prompt: a pulsing pair of hands with a progress ring.
-        val cx = aspect / 2f
-        val cy = 0.2f
+        val cy = 0.18f
         val pulse = 0.5f + 0.5f * sin(phaseTime * 4f)
         val input = frame.input
         val advice = input.coach.advice
@@ -355,15 +510,22 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             input.hasBody -> "Raise both hands to start!"
             else -> "Raise both hands (or tap) to start"
         }
-        label(msg, cx, 0.31f, 0.055f, 1f, 1f, 1f, 0.7f + 0.3f * pulse)
-        shape(Shapes.RING, cx, cy, 0.07f, 1f, 1f, 1f, 0.25f, p1 = 0.12f)
-        shape(Shapes.PROGRESS, cx, cy, 0.07f, 0.4f, 1f, 0.5f, 1f, p1 = startHold / START_HOLD)
-        shape(Shapes.HAND, cx - 0.025f, cy + 0.003f * pulse, 0.03f, 1f, 0.95f, 0.85f, 1f, angle = 0.25f)
-        shape(Shapes.HAND, cx + 0.025f, cy + 0.003f * pulse, 0.03f, 1f, 0.95f, 0.85f, 1f, p1 = 1f, angle = -0.25f)
+        label(msg, cx, 0.31f, 0.052f, 1f, 1f, 1f, 0.7f + 0.3f * pulse)
+        shape(Shapes.RING, cx, cy, 0.068f, 1f, 1f, 1f, 0.25f, p1 = 0.12f)
+        shape(Shapes.PROGRESS, cx, cy, 0.068f, 0.4f, 1f, 0.5f, 1f, p1 = startHold / START_HOLD)
+        shape(Shapes.HAND, cx - 0.024f, cy + 0.003f * pulse, 0.029f, 1f, 0.95f, 0.85f, 1f, angle = 0.25f)
+        shape(Shapes.HAND, cx + 0.024f, cy + 0.003f * pulse, 0.029f, 1f, 0.95f, 0.85f, 1f, p1 = 1f, angle = -0.25f)
+
+        // Subtle reminder of the hands-free exit gesture.
+        label("Cross arms in an X anytime to go Home", cx, 0.055f, 0.032f, 0.85f, 0.9f, 1f, 0.8f)
     }
 
     companion object {
         const val START_HOLD = 1.0f
+        /** Hold arms crossed in an X for this long to exit back to the home screen. */
+        const val EXIT_HOLD = 1.8f
+        /** Brief delay before showing the exit ring so quick swipes never flash it. */
+        const val EXIT_SHOW_DELAY = 0.25f
         const val OVER_SECONDS = 9f
         // The Home button, top left.
         const val HOME_X0 = 0.03f
@@ -407,4 +569,8 @@ object Shapes {
     const val FRUIT = 31
     /** A prickly cactus ball (don't slice it). */
     const val CACTUS = 32
+    /** Upper hemisphere dome for caps, hats and hair; p1 = height/width, p2 = bottom curve. */
+    const val DOME = 33
+    /** Curved smile arc; p1 = thickness, p2 = curvature (+ = smile). */
+    const val SMILE = 34
 }

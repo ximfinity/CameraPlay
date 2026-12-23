@@ -175,9 +175,24 @@ class RenderFramesTest {
         hg.capture("35_golf_rolling")
         hg.gl.write(File(out, "golf.json"), hg.width, hg.height)
 
-        // The home screen with all six games.
+        // Dance Party! title (with best position card), gameplay (Coach + Player), and exit gesture overlay.
+        val hd = Harness(com.openplay.engine.Difficulty.ALL_STAR, gameId = "dance")
+        val dance = hd.engine.game as com.openplay.games.dance.DanceGame
+        hd.explorer.script = { handsDown() }
+        hd.runSeconds(1.5f)
+        hd.capture("36_dance_title")
+        com.openplay.testing.playDance(hd, dance)
+        hd.runUntil(10f) { dance.phase == CameraGame.Phase.PLAYING }
+        hd.runUntil(30f) { dance.moveIndex >= 1 && dance.moveFill > 0.55f }
+        hd.capture("37_dance_playing")
+        hd.explorer.script = { armsCrossed() }
+        hd.runSeconds(1.1f)
+        hd.capture("39_exit_gesture")
+        hd.gl.write(File(out, "dance.json"), hd.width, hd.height)
+
+        // The home screen with all seven games.
         val home = Harness(gameId = null)
-        val i = home.engine.games.indexOfFirst { it.id == "fruit" }
+        val i = home.engine.games.indexOfFirst { it.id == "dance" }
         val b = home.engine.home.tileBox(i)
         home.explorer.script = { handsDown() }
         home.runSeconds(1f)

@@ -215,6 +215,23 @@ void main() {
         a = fillD(d);
         col *= 0.85 + 0.15 * (1.0 - r);
         a = max(a, fillD(abs(d + 0.02) - 0.02));
+    } else if (type == 33) {    // dome / cap / hair crown: upper half of an ellipse; p1 = height/width (default 0.85), p2 = bottom curve
+        float h = max(vParams.y, 0.2);
+        float ell = sdEll(p, vec2(0.96, h));
+        // Flat or gently curved bottom edge near y = 0 so it sits cleanly above the eyes.
+        float bottom = -(p.y - vParams.z * p.x * p.x);
+        float d = max(ell, bottom);
+        a = fillD(d);
+        float shade = 0.85 + 0.22 * clamp(p.y / h, 0.0, 1.0) - 0.12 * abs(p.x);
+        col *= shade;
+    } else if (type == 34) {    // curved smile arc; p1 = thickness (fraction of radius), p2 = curvature (positive = happy smile)
+        float thick = max(vParams.y, 0.06);
+        float curve = vParams.z;
+        // Parabolic smile from x = -0.85 to +0.85, dipping by curve in the middle.
+        float cx = clamp(p.x, -0.82, 0.82);
+        float cy = curve * (cx * cx / (0.82 * 0.82) - 0.6);
+        float d = length(p - vec2(cx, cy)) - thick;
+        a = fillD(d);
     }
 
     a *= vColor.a;

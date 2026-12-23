@@ -21,9 +21,9 @@ import kotlin.math.sin
 class FruitGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("fruit", "Fruit Chop", settings, scores) {
 
-    override val howToPlay = "Swipe your hands fast to chop the fruit!\n" +
-        "Chop lots with one swipe for a combo.\n" +
-        "Don't touch the prickly cactus!"
+    override val howToPlay = "Swipe your hands fast to chop the flying fruit!\n" +
+        "Chop lots in one swipe for a combo. Avoid prickly cactuses!"
+    override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith elbows free and plenty of room to swipe fast."
     override val tagline = "Chop flying fruit with fast hands"
 
     /** [art] names the sprite (`art/<art>.png`, and `<art>_half.png` for a cut half). */

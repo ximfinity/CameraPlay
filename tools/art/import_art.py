@@ -21,7 +21,7 @@ MAX_SIDE = 768
 SPRITE_MAX = {
     "logo_openplay": 1600, "idol_full": 1280, "trophy": 1024, "hoop": 1024,
     "tile_baseball": 768, "tile_temple": 768, "tile_bubbles": 768,
-    "tile_hoops": 768, "tile_fruit": 768, "tile_golf": 768,
+    "tile_hoops": 768, "tile_fruit": 768, "tile_golf": 768, "tile_dance": 768,
 }
 SKIP = {"app_icon", "preview_sheet"}
 

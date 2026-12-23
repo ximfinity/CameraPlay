@@ -34,9 +34,14 @@ import kotlin.math.sin
 class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("baseball", "Batter Up!", settings, scores) {
 
-    override val howToPlay = "Stand back so the camera sees your whole body.\n" +
-        "Hold your hands like a bat and swing when the ball gets to you.\n" +
+    override val howToPlay = "Hold your hands like a bat and swing when the ball arrives.\n" +
         "Three strikes, you're out! Every run is 500 points."
+    override val bestPosition: String
+        get() = if (rightHanded) {
+            "Stand 2-3 m back, sideways with your left shoulder to the TV,\nboth hands up by your back shoulder."
+        } else {
+            "Stand 2-3 m back, sideways with your right shoulder to the TV,\nboth hands up by your back shoulder."
+        }
     override val ambience = Ambience.BALLPARK
     override val tagline = "Swing to hit home runs"
     override val offersTwoPlayers = true
@@ -749,24 +754,27 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val bk = v((bh.x + bf.x) / 2f + 0.08f * s + smooth(0.5f, 1f, p) * 0.08f * s, 0.36f, (bh.z + bf.z) / 2f)
         val fe = v((fs.x + hands.x) / 2f, (fs.y + hands.y) / 2f - 0.1f, (fs.z + hands.z) / 2f)
         val be = v((bs.x + hands.x) / 2f - 0.06f * s, (bs.y + hands.y) / 2f - 0.08f, (bs.z + hands.z) / 2f)
-        val head = v(sh.x + 0.03f * s, sh.y + 0.24f, 0.02f)
+        val head = v(sh.x + 0.02f * s, sh.y + 0.21f, 0.02f)
 
         val pants = Color(0.94f, 0.94f, 0.96f)
         val skin = Color(0.96f, 0.78f, 0.62f)
         val shoe = Color(0.12f, 0.12f, 0.14f)
-        // Far side first: front leg and arm, then the body, then the near (back) side.
+        // Far side first: front leg and arm, neck behind jersey collar, then body, then near side.
         stick(fh, fk, 0.075f, pants); stick(fk, ff, 0.065f, pants)
         stick(ff, v(ff.x + 0.08f * s, ff.y, ff.z + 0.05f), 0.05f, shoe)
         stick(fs, fe, 0.06f, jersey); stick(fe, hands, 0.05f, skin)
+        stick(v(sh.x, sh.y - 0.02f, sh.z), v(head.x, head.y - 0.07f, head.z), 0.055f, skin)
         stick(hip, v(sh.x, sh.y - 0.05f, sh.z), 0.16f, jersey)
         stick(fh, bh, 0.11f, pants)
         stick(v(hip.x, hip.y + 0.04f, 0f), v(hip.x, hip.y + 0.04f, 0.001f), 0.12f, dark) // belt
         stick(bh, bk, 0.075f, pants); stick(bk, bf, 0.065f, pants)
         stick(bf, v(bf.x + 0.08f * s, bf.y - 0.02f, bf.z + 0.05f), 0.05f, shoe)
-        // Head and helmet.
-        ball3(head, 0.11f, skin)
-        ball3(v(head.x - 0.025f * s, head.y + 0.03f, head.z - 0.01f), 0.115f, dark)
-        stick(v(head.x, head.y + 0.02f, head.z + 0.05f), v(head.x + 0.03f * s, head.y + 0.0f, head.z + 0.17f), 0.035f, dark)
+        // Head and snug batting helmet (viewed from behind-side looking toward the pitcher).
+        ball3(head, 0.115f, skin)
+        ball3(v(head.x - 0.015f * s, head.y + 0.045f, head.z - 0.01f), 0.115f, dark)
+        // Ear flap on the near side and brim facing the pitcher (+z).
+        ball3(v(head.x - 0.085f * s, head.y - 0.02f, head.z - 0.02f), 0.05f, dark)
+        stick(v(head.x, head.y + 0.045f, head.z + 0.04f), v(head.x + 0.03f * s, head.y + 0.03f, head.z + 0.18f), 0.03f, dark)
         stick(bs, be, 0.06f, jersey); stick(be, hands, 0.05f, skin)
         ball3(hands, 0.055f, Color(0.95f, 0.95f, 0.95f))
         // The bat, glowing while it's swinging.

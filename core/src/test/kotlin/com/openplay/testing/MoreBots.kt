@@ -1,6 +1,7 @@
 package com.openplay.testing
 
 import com.openplay.games.CameraGame
+import com.openplay.games.dance.DanceGame
 import com.openplay.games.fruit.FruitGame
 import com.openplay.games.golf.GolfGame
 import com.openplay.games.hoops.HoopsGame
@@ -61,6 +62,38 @@ fun playGolf(h: Harness, game: GolfGame) {
             }
             if (k > 3f) startedAt = -1f
             left = x - 0.01f to 0.32f; right = x + 0.01f to 0.32f
+        }
+    }
+}
+
+/** Mirrors each dance move that the Dance Party coach strikes on stage. */
+fun playDance(h: Harness, game: DanceGame) {
+    h.explorer.script = {
+        shiftX = 0f
+        lean = 0f
+        if (game.phase != CameraGame.Phase.PLAYING) {
+            duck = 0f
+            handsUp()
+        } else {
+            val sh = ExplorerBot.SHOULDERS
+            val t = ExplorerBot.TORSO
+            val a = ExplorerBot.IMAGE_ASPECT
+            fun pt(dxTorsos: Float, dyTorsos: Float, d: Float = 0f) =
+                (0.5f + dxTorsos * t / a).coerceIn(0.05f, 0.95f) to (sh - d + dyTorsos * t).coerceIn(0.08f, 0.95f)
+            when (game.currentMove) {
+                DanceGame.Move.HANDS_UP -> { duck = 0f; left = pt(-0.4f, 0.85f); right = pt(0.4f, 0.85f) }
+                DanceGame.Move.T_POSE -> { duck = 0f; left = pt(-1.05f, 0.02f); right = pt(1.05f, 0.02f) }
+                DanceGame.Move.LEFT_HIGH -> { duck = 0f; left = pt(-0.35f, 0.88f); right = pt(0.4f, -0.7f) }
+                DanceGame.Move.RIGHT_HIGH -> { duck = 0f; left = pt(-0.4f, -0.7f); right = pt(0.35f, 0.88f) }
+                DanceGame.Move.FLEX -> { duck = 0f; left = pt(-0.72f, 0.55f); right = pt(0.72f, 0.55f) }
+                DanceGame.Move.DISCO_RIGHT -> { duck = 0f; left = pt(-0.35f, -0.7f); right = pt(0.9f, 0.78f) }
+                DanceGame.Move.DISCO_LEFT -> { duck = 0f; left = pt(-0.9f, 0.78f); right = pt(0.35f, -0.7f) }
+                DanceGame.Move.GROOVE_LOW -> {
+                    duck = 0.1f
+                    left = pt(-0.85f, -0.25f, duck)
+                    right = pt(0.85f, -0.25f, duck)
+                }
+            }
         }
     }
 }

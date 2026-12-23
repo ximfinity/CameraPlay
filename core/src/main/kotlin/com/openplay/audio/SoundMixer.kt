@@ -15,8 +15,10 @@ class SoundMixer : SoundOutput {
     @Volatile var volume = 0.8f
 
     private class Request(val sfx: Sfx, val volume: Float, val pan: Float)
+    private class NoteRequest(val freqHz: Float, val duration: Float, val wave: Wave, val volume: Float, val pan: Float)
 
     private val requests = ArrayList<Request>()
+    private val noteRequests = ArrayList<NoteRequest>()
     @Volatile private var target = Ambience.SILENT
     private var crowd = 0f
     private var organ = 0f
@@ -32,20 +34,31 @@ class SoundMixer : SoundOutput {
         synchronized(requests) { if (requests.size < 64) requests.add(Request(sfx, volume, pan)) }
     }
 
+    override fun playNote(freqHz: Float, duration: Float, wave: Wave, volume: Float, pan: Float) {
+        if (!enabled) return
+        synchronized(requests) { if (noteRequests.size < 64) noteRequests.add(NoteRequest(freqHz, duration, wave, volume, pan)) }
+    }
+
     override fun setAmbience(ambience: Ambience) {
         target = ambience
     }
 
     /** Drops queued effects and playing voices (e.g. when audio output stops). */
     fun reset() {
-        synchronized(requests) { requests.clear() }
+        synchronized(requests) { requests.clear(); noteRequests.clear() }
         voices.clear()
     }
 
     /** Mixes the next [n] samples into [left] and [right] (overwriting them), soft-clipped into -1..1. Audio thread only. */
     fun render(left: FloatArray, right: FloatArray, n: Int) {
-        val queued = synchronized(requests) { if (requests.isEmpty()) null else requests.toList().also { requests.clear() } }
+        var queued: List<Request>? = null
+        var queuedNotes: List<NoteRequest>? = null
+        synchronized(requests) {
+            if (requests.isNotEmpty()) { queued = requests.toList(); requests.clear() }
+            if (noteRequests.isNotEmpty()) { queuedNotes = noteRequests.toList(); noteRequests.clear() }
+        }
         queued?.forEach { voices.addAll(it.sfx.voices(it.volume, it.pan, rng)) }
+        queuedNotes?.forEach { voices.add(ToneVoice(it.freqHz, it.freqHz, it.duration, 0.004f, it.wave, it.volume, it.pan)) }
         val k = (n / (1.5f * SAMPLE_RATE)).coerceAtMost(1f)
         crowd += (target.crowd - crowd) * k
         organ = target.organ

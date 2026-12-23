@@ -6,6 +6,7 @@ import com.openplay.games.HomeScreen
 import com.openplay.games.Screen
 import com.openplay.games.baseball.BaseballGame
 import com.openplay.games.bubbles.BubbleGame
+import com.openplay.games.dance.DanceGame
 import com.openplay.games.fruit.FruitGame
 import com.openplay.games.golf.GolfGame
 import com.openplay.games.hoops.HoopsGame
@@ -43,6 +44,7 @@ class GameEngine(
         HoopsGame(settings, scores),
         FruitGame(settings, scores),
         GolfGame(settings, scores),
+        DanceGame(settings, scores),
     )
     /** The menu of games, driven by a raised hand. */
     val home = HomeScreen(settings, games)
@@ -54,6 +56,8 @@ class GameEngine(
         private set
     @Volatile var atHome = startAtHome
         private set
+    /** When true (e.g. settings panel open), game logic and timers pause while the frame keeps drawing. */
+    @Volatile var paused = false
 
     /** Opens the game with this [id] at its title screen. */
     fun open(id: String) {
@@ -129,8 +133,8 @@ class GameEngine(
     fun drawFrame(now: Long) {
         val dt = if (lastNanos == 0L) 1f / 60f else ((now - lastNanos) / 1e9f).coerceIn(0f, 0.1f)
         lastNanos = now
-        frame.dt = dt
-        frame.time += dt
+        frame.dt = if (paused) 0f else dt
+        if (!paused) frame.time += dt
         frame.nanoTime = now
         frame.widthPx = width
         frame.heightPx = height
@@ -151,7 +155,7 @@ class GameEngine(
                     g === home && home.chosen != null -> { val id = home.chosen!!; home.chosen = null; open(id) }
                     g is CameraGame && g.wantsHome -> { g.wantsHome = false; goHome() }
                 }
-                screen.update(frame)
+                if (!paused) screen.update(frame)
                 screen.draw()
             } catch (t: Throwable) {
                 fail(t)

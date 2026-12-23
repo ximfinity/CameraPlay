@@ -120,6 +120,35 @@ class BodyMapper {
         return visible[l] && visible[r] && sy[l] > headY && sy[r] > headY
     }
 
+    /**
+     * Both forearms crossed in an "X" over the chest: the hands-free "go home" gesture.
+     * Invariant to camera mirroring because wrist order is compared against shoulder order.
+     */
+    fun armsCrossed(): Boolean {
+        if (!hasBody) return false
+        val ls = Joint.LEFT_SHOULDER.ordinal; val rs = Joint.RIGHT_SHOULDER.ordinal
+        val le = Joint.LEFT_ELBOW.ordinal; val re = Joint.RIGHT_ELBOW.ordinal
+        val lw = Joint.LEFT_WRIST.ordinal; val rw = Joint.RIGHT_WRIST.ordinal
+        if (!visible[ls] || !visible[rs] || !visible[lw] || !visible[rw]) return false
+        val shoulderDx = sx[rs] - sx[ls]
+        val shoulderSpan = kotlin.math.abs(shoulderDx)
+        if (shoulderSpan < torsoOnScreen * 0.18f) return false
+        val sDir = if (shoulderDx > 0f) 1f else -1f
+        val shY = (sy[ls] + sy[rs]) * 0.5f
+        val hipY = anchorY
+        val t = torsoOnScreen
+        val minY = hipY + t * 0.42f
+        val maxY = shY + t * 0.38f
+        if (sy[lw] !in minY..maxY || sy[rw] !in minY..maxY) return false
+        val crossSpan = (sx[lw] - sx[rw]) * sDir
+        if (crossSpan < shoulderSpan * 0.25f) return false
+        val cx = (sx[ls] + sx[rs]) * 0.5f
+        val maxReach = shoulderSpan * 0.95f + t * 0.2f
+        if (kotlin.math.abs(sx[lw] - cx) > maxReach || kotlin.math.abs(sx[rw] - cx) > maxReach) return false
+        if (visible[le] && visible[re] && (sx[re] - sx[le]) * sDir < 0f) return false
+        return true
+    }
+
     private fun avg(a: Boolean, av: Float, b: Boolean, bv: Float) = when {
         a && b -> (av + bv) * 0.5f
         a -> av

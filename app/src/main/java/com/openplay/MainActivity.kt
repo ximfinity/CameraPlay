@@ -293,6 +293,7 @@ class MainActivity : AppCompatActivity() {
         val show = panel.visibility != View.VISIBLE
         panel.visibility = if (show) View.VISIBLE else View.GONE
         binding.menuButton.visibility = if (show) View.GONE else View.VISIBLE
+        renderer.engine.paused = show
         if (show) {
             // Open on the settings of the game being played (or picked last).
             selectPanelGame(renderer.engine.game.id)

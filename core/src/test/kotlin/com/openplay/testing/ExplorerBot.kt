@@ -26,6 +26,8 @@ class ExplorerBot(var poseHz: Float = 24f, var latencyNanos: Long = 60_000_000L)
 
     fun handsDown() { left = 0.42f + shiftX to 0.4f - duck; right = 0.58f + shiftX to 0.4f - duck }
     fun handsUp() { left = 0.4f + shiftX to 0.88f - duck; right = 0.6f + shiftX to 0.88f - duck }
+    /** Arms crossed in an "X" across the chest: the hands-free exit-to-home gesture. */
+    fun armsCrossed() { left = 0.58f + shiftX to SHOULDERS - 0.02f - duck; right = 0.42f + shiftX to SHOULDERS - 0.02f - duck }
 
     /** Puts the right hand where it points the menu cursor at (cx, cy) on a screen of [aspect]. */
     fun point(cx: Float, cy: Float, aspect: Float) {

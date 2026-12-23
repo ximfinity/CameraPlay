@@ -25,6 +25,10 @@ class SoundEngine : SoundOutput {
         if (running) mixer.play(sfx, volume, pan)
     }
 
+    override fun playNote(freqHz: Float, duration: Float, wave: Wave, volume: Float, pan: Float) {
+        if (running) mixer.playNote(freqHz, duration, wave, volume, pan)
+    }
+
     override fun setAmbience(ambience: Ambience) = mixer.setAmbience(ambience)
 
     fun start() {

@@ -86,7 +86,7 @@ class Harness(
         /** Seed for the games' random numbers in tests. */
         const val SEED = 20261222L
         /** Every game, so a difficulty given to the harness applies to all of them. */
-        val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf")
+        val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf", "dance")
         /** The shaders ship as Android assets; tests read the same files. */
         val SHADERS = File("../app/src/main/assets/shaders")
     }

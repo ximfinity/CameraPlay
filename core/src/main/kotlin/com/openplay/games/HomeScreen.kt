@@ -42,16 +42,21 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             val x0 = aspect / 2f - total / 2f + i * (w + gap)
             return floatArrayOf(x0, TILE_Y0, x0 + w, TILE_Y1)
         }
-        // A grid to the right of the camera window (bottom left).
-        val cols = 3
+        // A grid to the right of the camera window (bottom left). Use 4 columns for 7-8 games so tiles stay tall.
+        val cols = if (n > 6) 4 else 3
         val rows = (n + cols - 1) / cols
-        val gap = 0.03f
-        val left = GRID_X0
-        val w = (aspect - 0.04f - left - gap * (cols - 1)) / cols
+        val gap = if (cols >= 4) 0.025f else 0.03f
+        val left = if (cols >= 4) GRID_X0_WIDE else GRID_X0
+        val availW = aspect - 0.035f - left
+        val w = (availW - gap * (cols - 1)) / cols
         val h = (GRID_Y1 - GRID_Y0 - gap * (rows - 1)) / rows
         val col = i % cols
         val row = i / cols
-        val x0 = left + col * (w + gap)
+        // Center any shorter bottom row cleanly inside the grid area.
+        val itemsInRow = if (row == rows - 1 && n % cols != 0) n % cols else cols
+        val rowW = itemsInRow * w + (itemsInRow - 1) * gap
+        val rowLeft = left + (availW - rowW) / 2f
+        val x0 = rowLeft + col * (w + gap)
         val y1 = GRID_Y1 - row * (h + gap)
         return floatArrayOf(x0, y1 - h, x0 + w, y1)
     }
@@ -102,6 +107,7 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
         }
         label(msg, cx, 0.77f, 0.055f, 0.9f, 0.95f, 1f, 0.75f + 0.25f * sin(frame.time * 3f))
 
+        val compact = games.size > 6
         for (i in games.indices) {
             val b = tileBox(i)
             val g = games[i]
@@ -114,18 +120,18 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             val grow = 1f + 0.04f * p
             val c = TILE_COLORS[i % TILE_COLORS.size]
             if (hot) shape(Shapes.GLOW, tx, ty, w * 0.75f, c[0], c[1], c[2], 0.5f)
-            panel(tx, ty, w * grow, h * grow, 0.035f, c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f, 0.92f, rim = 1f)
+            panel(tx, ty, w * grow, h * grow, 0.032f, c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f, 0.92f, rim = 1f)
             // Picture on top, then the name and tagline; best score in the corner.
-            val picBottom = b[1] + 0.115f
+            val picBottom = b[1] + 0.11f
             val picTop = b[3] - 0.015f
             val picY = (picBottom + picTop) / 2f
             panel(tx, picY, w * 0.9f * grow, picTop - picBottom, 0.022f, c[0] * 0.75f, c[1] * 0.75f, c[2] * 0.75f, 0.9f)
             drawIcon(g.id, tx, picY, (picTop - picBottom) * 0.4f)
-            label(g.title, tx, b[1] + 0.082f, 0.05f, 1f, 1f, 1f)
-            if (g.tagline.isNotEmpty()) label(g.tagline, tx, b[1] + 0.035f, 0.028f, 0.85f, 0.9f, 1f, 0.85f)
-            if (g.best > 0) label("Best ${g.best}", b[2] - 0.075f, picTop - 0.025f, 0.026f, 1f, 0.9f, 0.5f, 0.9f)
+            label(g.title, tx, b[1] + 0.078f, if (compact) 0.042f else 0.05f, 1f, 1f, 1f)
+            if (g.tagline.isNotEmpty()) label(g.tagline, tx, b[1] + 0.035f, if (compact) 0.021f else 0.028f, 0.85f, 0.9f, 1f, 0.85f)
+            if (g.best > 0) label("Best ${g.best}", b[2] - 0.068f, picTop - 0.025f, 0.024f, 1f, 0.9f, 0.5f, 0.9f)
             // Fill bar along the bottom edge while the hand rests on it.
-            if (hot) capsule(b[0] + 0.03f, b[1] + 0.012f, b[0] + 0.03f + (w - 0.06f) * p, b[1] + 0.012f, 0.007f, 0.5f, 1f, 0.6f)
+            if (hot) capsule(b[0] + 0.025f, b[1] + 0.012f, b[0] + 0.025f + (w - 0.05f) * p, b[1] + 0.012f, 0.007f, 0.5f, 1f, 0.6f)
         }
     }
 
@@ -176,6 +182,19 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
                     shape(Shapes.BUBBLE, bx, by, s * (0.25f + 0.1f * k % 3), 0.7f, 0.9f, 1f)
                 }
             }
+            "dance" -> {
+                // Disco ball, spotlight glow, and twin bouncy musical notes.
+                shape(Shapes.GLOW, x, y + s * 0.15f, s * 1.4f, 1f, 0.45f, 0.95f, 0.5f)
+                capsule(x, y + s * 0.95f, x, y + s * 0.45f, s * 0.03f, 0.85f, 0.85f, 0.95f)
+                shape(Shapes.DISC, x, y + s * 0.25f, s * 0.45f, 0.88f, 0.92f, 1f)
+                shape(Shapes.STAR, x - s * 0.15f, y + s * 0.35f, s * 0.16f, 1f, 0.95f, 0.4f, angle = t * 2f)
+                val bob = sin(t * 4f) * s * 0.08f
+                shape(Shapes.DISC, x - s * 0.68f, y - s * 0.45f + bob, s * 0.16f, 0.35f, 0.95f, 1f)
+                capsule(x - s * 0.55f, y - s * 0.45f + bob, x - s * 0.55f, y + s * 0.05f + bob, s * 0.045f, 0.35f, 0.95f, 1f)
+                shape(Shapes.DISC, x + s * 0.58f, y - s * 0.35f - bob, s * 0.16f, 1f, 0.88f, 0.35f)
+                capsule(x + s * 0.71f, y - s * 0.35f - bob, x + s * 0.71f, y + s * 0.15f - bob, s * 0.045f, 1f, 0.88f, 0.35f)
+                capsule(x - s * 0.55f, y + s * 0.05f + bob, x + s * 0.71f, y + s * 0.15f - bob, s * 0.05f, 1f, 0.6f, 0.9f)
+            }
         }
     }
 
@@ -194,13 +213,16 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
         const val HOLD_SECONDS = 1.3f
         const val TILE_Y0 = 0.27f
         const val TILE_Y1 = 0.71f
-        /** The grid used for more than three games. */
+        /** The grid used for 4..6 games. */
         const val GRID_X0 = 0.43f
+        /** Wider 4-column grid used for 7+ games (still clear of the bottom-left camera window). */
+        const val GRID_X0_WIDE = 0.31f
         const val GRID_Y0 = 0.05f
         const val GRID_Y1 = 0.72f
         private val TILE_COLORS = listOf(
             floatArrayOf(0.3f, 0.75f, 0.4f), floatArrayOf(0.95f, 0.6f, 0.2f), floatArrayOf(0.35f, 0.6f, 1f),
             floatArrayOf(0.95f, 0.45f, 0.2f), floatArrayOf(0.9f, 0.35f, 0.6f), floatArrayOf(0.35f, 0.75f, 0.55f),
+            floatArrayOf(0.68f, 0.32f, 0.95f),
         )
     }
 }

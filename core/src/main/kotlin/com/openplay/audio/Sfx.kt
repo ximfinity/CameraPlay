@@ -16,7 +16,13 @@ enum class Sfx(val loud: Boolean = false) {
     THROW,
     POP, CHIME, BEEP, CLICK, BONK, FANFARE(loud = true), CHEER(loud = true), BIG_CHEER(loud = true), AWW, THUD,
     /** A paddle in water. */
-    SPLASH;
+    SPLASH,
+    /** Dance bass kick drum. */
+    KICK,
+    /** Dance snare/handclap. */
+    CLAP,
+    /** Crisp dance hi-hat tick. */
+    HIHAT;
 
     internal fun voices(gain: Float, pan: Float, rng: Random): List<Voice> {
         val seed = rng.nextInt()
@@ -34,6 +40,17 @@ enum class Sfx(val loud: Boolean = false) {
             SPLASH -> listOf(
                 NoiseVoice(0.3f, 0.004f, 1600f, 350f, gain * 0.6f, pan, seed = seed),
                 NoiseVoice(0.12f, 0.002f, 5000f, 2000f, gain * 0.25f, pan, highpass = true, seed = seed + 1),
+            )
+            KICK -> listOf(
+                ToneVoice(145f, 46f, 0.16f, 0.001f, Wave.SINE, gain * 0.85f, pan),
+                NoiseVoice(0.02f, 0.0005f, 2200f, 600f, gain * 0.25f, pan, seed = seed),
+            )
+            CLAP -> listOf(
+                NoiseVoice(0.11f, 0.001f, 4800f, 1400f, gain * 0.55f, pan, highpass = true, seed = seed),
+                ToneVoice(220f, 140f, 0.06f, 0.001f, Wave.TRIANGLE, gain * 0.22f, pan),
+            )
+            HIHAT -> listOf(
+                NoiseVoice(0.045f, 0.0005f, 9000f, 6000f, gain * 0.3f, pan, highpass = true, seed = seed),
             )
             SWOOSH -> listOf(NoiseVoice(0.28f, 0.08f, 600f, 3200f, gain * 0.45f, pan, highpass = true, seed = seed))
             MITT -> listOf(
@@ -92,6 +109,8 @@ data class Ambience(
 interface SoundSink {
     /** [pan] -1 (left) .. 1 (right). */
     fun play(sfx: Sfx, volume: Float = 1f, pan: Float = 0f)
+    /** Plays a single musical synth note (used for beat-synced music in Dance Party!). */
+    fun playNote(freqHz: Float, duration: Float, wave: Wave = Wave.TRIANGLE, volume: Float = 0.25f, pan: Float = 0f) = Unit
 
     object None : SoundSink {
         override fun play(sfx: Sfx, volume: Float, pan: Float) = Unit

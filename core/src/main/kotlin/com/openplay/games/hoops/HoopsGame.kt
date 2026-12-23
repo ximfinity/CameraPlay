@@ -20,9 +20,9 @@ import kotlin.math.sin
 class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("hoops", "Hoop Shot", settings, scores) {
 
-    override val howToPlay = "Hold the ball at your chest, then push\n" +
-        "both hands up toward the hoop to shoot!\n" +
+    override val howToPlay = "Push both hands up toward the hoop to shoot!\n" +
         "Not too soft, not too hard. Swishes score extra."
+    override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nholding both hands together at your chest."
     override val tagline = "Shoot hoops with both hands"
 
     enum class Result { SWISH, IN, RIM_OUT, SHORT, LONG, WIDE }

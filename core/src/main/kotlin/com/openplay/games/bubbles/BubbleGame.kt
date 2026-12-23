@@ -20,9 +20,9 @@ import kotlin.math.sin
 class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("bubbles", "Bubble Pop", settings, scores) {
 
-    override val howToPlay = "Pop the bubbles with your hands!\n" +
-        "Rainbow bubbles are worth more, golden stars the most.\n" +
-        "Pop them quickly in a row for a combo."
+    override val howToPlay = "Pop the bubbles with your hands! Rainbow bubbles score\n" +
+        "more, golden stars the most. Pop quickly for a combo."
+    override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith space to stretch both arms wide and overhead."
     override val tagline = "Pop bubbles with your hands"
 
     enum class Kind(val points: Int) { PLAIN(10), RAINBOW(30), STAR(100) }

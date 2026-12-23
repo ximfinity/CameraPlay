@@ -23,9 +23,9 @@ import kotlin.math.sqrt
 class GolfGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("golf", "Mini Golf", settings, scores) {
 
-    override val howToPlay = "Hold your hands together low, like a putter.\n" +
-        "Lean left or right to aim. Swing back, then swing\n" +
+    override val howToPlay = "Lean left or right to aim, swing back, then swing\n" +
         "through to putt. Further back hits it harder!"
+    override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith both hands clasped together low in front of your knees."
     override val tagline = "Putt with a pretend club"
 
     /** A wall inside the course: a box from (x0, y0) to (x1, y1) in course units (0..1 each way). */

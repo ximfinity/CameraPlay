@@ -31,8 +31,8 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("temple", "Temple Quest", settings, scores) {
 
     override val howToPlay = "Four jungle challenges: paddle, climb, dodge,\n" +
-        "and build the golden monkey statue to open the treasure door.\n" +
-        "Use your whole body!"
+        "and build the golden monkey statue to open the treasure door."
+    override val bestPosition = "Stand centered 2-3 m back, facing the TV, with room\nto step left or right, reach high, and duck down."
     override val tagline = "Paddle, climb, dodge, build the idol"
     override val ambience = Ambience.JUNGLE
 
@@ -630,7 +630,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             panel(x, y, 0.1f, 0.055f, 0.02f, if (done) 0.45f else 0.62f, if (done) 0.42f else 0.55f, if (done) 0.38f else 0.42f, 1f, rim = 1f)
             if (next) {
                 shape(Shapes.HAND, x, y + 0.075f + 0.01f * sin(frame.time * 5f), 0.03f, 1f, 0.9f, 0.5f, 1f, p1 = if (side > 0) 1f else 0f)
-                label(if (side < 0) "This hand up!" else "This hand up!", x, y - 0.06f, 0.035f, 1f, 0.9f, 0.4f)
+                label(if (side < 0) "Left hand up!" else "Right hand up!", x, y - 0.06f, 0.035f, 1f, 0.9f, 0.4f)
             }
         }
         drawAvatar(EXPLORER)
