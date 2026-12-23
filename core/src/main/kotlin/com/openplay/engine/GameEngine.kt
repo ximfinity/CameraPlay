@@ -74,7 +74,10 @@ class GameEngine(
     fun requestHome() { homeRequested = true }
 
     private fun show(s: Screen) {
-        if (screen !== s) screen.releaseArt()
+        if (screen !== s) {
+            screen.onHide()
+            screen.releaseArt()
+        }
         screen = s
         atHome = s === home
         val body = frame.input.body
@@ -207,9 +210,11 @@ class GameEngine(
         val down = touches.poll(touch)
         input.taps = touch[3].toInt()
         input.fingerDown = down
-        if (down) {
+        if (down || input.taps > 0) {
             input.fingerX = touch[0]
             input.fingerY = touch[1]
+        }
+        if (down) {
             // A finger is a bat handle: the bat points away from the batter's body (screen bottom middle).
             val scale = input.body.torsoOnScreen
             input.newSamples += HandSample.toward(now, touch[0], touch[1], touch[0] - aspect / 2f, touch[1] - 0.05f, scale, input.body.levelAt(touch[1]))

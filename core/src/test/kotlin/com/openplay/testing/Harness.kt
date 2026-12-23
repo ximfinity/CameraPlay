@@ -14,8 +14,12 @@ import java.io.File
 /** Counts the sounds a game plays. */
 class SoundLog : SoundOutput {
     val played = ArrayList<Sfx>()
+    var notesPlayed = 0
+        private set
     override fun play(sfx: Sfx, volume: Float, pan: Float) { played += sfx }
+    override fun playNote(freqHz: Float, duration: Float, wave: com.openplay.audio.Wave, volume: Float, pan: Float) { notesPlayed++ }
     override fun setAmbience(ambience: Ambience) = Unit
+    fun clear() { played.clear(); notesPlayed = 0 }
 }
 
 /** Runs the real engine headlessly at a fixed frame rate with a [BatterBot] in front of the camera. */

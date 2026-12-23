@@ -34,8 +34,36 @@ import kotlin.math.sin
 class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("baseball", "Batter Up!", settings, scores) {
 
-    override val howToPlay = "Hold your hands like a bat and swing when the ball arrives.\n" +
-        "Three strikes, you're out! Every run is 500 points."
+    /** Selectable gameplay modes shown as pills on Batter Up!'s start screen. */
+    enum class Mode(val id: String, val label: String, val desc: String) {
+        CLASSIC(
+            "classic", "Classic",
+            "Hold your hands like a bat and swing when the ball arrives.\n" +
+                "Three strikes, you're out! Every run is 500 points.",
+        ),
+        DERBY(
+            "derby", "HR Derby",
+            "10 grooved pitches to crush bombs over the fence!\n" +
+                "Back-to-back HRs build a streak; pitch 10 is a 2x Money Ball!",
+        ),
+        TARGETS(
+            "targets", "Target Blitz",
+            "12 pitches to smash floating targets across the outfield!\n" +
+                "Hit targets on consecutive pitches for a combo multiplier!",
+        ),
+        STREAK(
+            "streak", "Heat Streak",
+            "Survival pitch machine: every hit makes the next pitch faster!\n" +
+                "Crush glowing 2x Fireballs — 3 misses and your run ends.",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.CLASSIC
+
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.CLASSIC) id else "${id}_${mode.id}"
     override val bestPosition: String
         get() = if (rightHanded) {
             "Stand 2-3 m back, sideways with your left shoulder to the TV,\nboth hands up by your back shoulder."
@@ -63,6 +91,29 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         private set
     val hits get() = if (::rules.isInitialized) rules.players.sumOf { it.hits } else 0
     val homeRuns get() = if (::rules.isInitialized) rules.players.sumOf { it.homeRuns } else 0
+
+    // Mode-specific tracking (HR Derby, Target Blitz, Heat Streak).
+    private var activeMode = Mode.CLASSIC
+    var modePitchesLeft = 0
+        private set
+    var longestHrFeet = 0
+        private set
+    var hrStreak = 0
+        private set
+    var bestHrStreak = 0
+        private set
+    var targetCombo = 0
+        private set
+    private var poppedThisPitch = false
+    var hitStreak = 0
+        private set
+    var bestHitStreak = 0
+        private set
+    var livesLeft = STREAK_LIVES
+        private set
+    /** True on Derby's pitch 10 Money Ball or Heat Streak's glowing 2x Fireball. */
+    var bonusBall = false
+        private set
 
     var pitch: Pitch? = null
         private set
@@ -116,10 +167,10 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     private val tmp = Vec3()
     private var switchHold = 0f
 
-    class BonusTarget(val home: Vec3, val golden: Boolean, val phase: Float, val points: Int) {
+    class BonusTarget(val home: Vec3, val golden: Boolean, val phase: Float, val points: Int, val scale: Float = 1f) {
         val position = home.copy()
         var popped = 0f // > 0 while the pop animation plays
-        val radius get() = if (golden) 1.6f else 2.2f
+        val radius get() = (if (golden) 1.6f else 2.2f) * scale
     }
 
     override fun onSurfaceCreated(gl: GlResources) {
@@ -129,16 +180,42 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
 
     // --- Round flow -----------------------------------------------------------------------------
 
+    private fun targetCount() = if (activeMode == Mode.TARGETS) BLITZ_TARGETS else TARGETS
+
     override fun startRound() {
+        activeMode = mode
         config = BaseballConfig.of(difficulty)
         rules = BaseballRules(settings.of(id).players)
         pitchesThrown = 0
         targetsPopped = 0
         contacts = 0
+        longestHrFeet = 0
+        hrStreak = 0
+        bestHrStreak = 0
+        targetCombo = 0
+        poppedThisPitch = false
+        hitStreak = 0
+        bestHitStreak = 0
+        livesLeft = STREAK_LIVES
+        bonusBall = false
+        resetBatterModeCounters()
         targets.clear()
         moves = emptyList()
-        repeat(TARGETS) { spawnTarget() }
+        repeat(targetCount()) { spawnTarget() }
         resetPitch()
+    }
+
+    private fun resetBatterModeCounters() {
+        modePitchesLeft = when (activeMode) {
+            Mode.DERBY -> DERBY_PITCHES
+            Mode.TARGETS -> TARGETS_PITCHES
+            else -> 0
+        }
+        hrStreak = 0
+        targetCombo = 0
+        hitStreak = 0
+        livesLeft = STREAK_LIVES
+        bonusBall = false
     }
 
     private fun resetPitch() {
@@ -147,6 +224,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         plan = null
         lastContact = null
         ballVisible = false
+        bonusBall = false
+        poppedThisPitch = false
         trail.clear()
         swungThisPitch = false
         resultCalled = false
@@ -160,13 +239,14 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     private fun spawnTarget() {
-        val golden = rng.nextFloat() < 0.15f
-        val spray = (rng.nextFloat() * 2f - 1f) * 32f
-        val dist = 22f + rng.nextFloat() * 34f
-        val h = 3.5f + rng.nextFloat() * 12f
+        val blitz = activeMode == Mode.TARGETS
+        val golden = rng.nextFloat() < (if (blitz) 0.25f else 0.15f)
+        val spray = (rng.nextFloat() * 2f - 1f) * (if (blitz) 36f else 32f)
+        val dist = if (blitz) 18f + rng.nextFloat() * 32f else 22f + rng.nextFloat() * 34f
+        val h = if (blitz) 2.8f + rng.nextFloat() * 9.5f else 3.5f + rng.nextFloat() * 12f
         val a = Math.toRadians(spray.toDouble()).toFloat()
         val points = if (golden) 300 else TARGET_POINTS[rng.nextInt(TARGET_POINTS.size)]
-        targets += BonusTarget(Vec3(dist * sin(a), h, dist * cos(a)), golden, rng.nextFloat() * 6.28f, points)
+        targets += BonusTarget(Vec3(dist * sin(a), h, dist * cos(a)), golden, rng.nextFloat() * 6.28f, points, if (blitz) 1.25f else 1f)
     }
 
     override fun updateAlways(dt: Float) {
@@ -216,15 +296,23 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             PitchState.IN_PLAY -> updateInPlay(dt)
             PitchState.RESULT -> if (stateTime > RESULT_SECONDS) {
                 // Popped targets come back for the next pitch.
-                while (targets.size < TARGETS) spawnTarget()
+                while (targets.size < targetCount()) spawnTarget()
+                if (activeMode == Mode.TARGETS && !poppedThisPitch) targetCombo = 0
+                val turnDone = when (activeMode) {
+                    Mode.CLASSIC -> rules.turnOver
+                    Mode.DERBY, Mode.TARGETS -> modePitchesLeft <= 0
+                    Mode.STREAK -> livesLeft <= 0
+                }
+                val gameDone = if (activeMode == Mode.CLASSIC) rules.gameOver else (turnDone && rules.current + 1 >= rules.players.size)
                 when {
-                    rules.gameOver -> {
+                    gameDone -> {
                         score = rules.players.maxOf { it.score }
                         endRound(overMessage())
                         return
                     }
-                    rules.turnOver -> {
+                    turnDone -> {
                         rules.nextPlayer()
+                        resetBatterModeCounters()
                         score = rules.batter.score
                         resetPitch()
                         setState(PitchState.SWITCH)
@@ -251,7 +339,36 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
 
     private fun throwPitch() {
         pitchesThrown++
-        pitch = Pitcher.choose(config, rng, side)
+        bonusBall = false
+        pitch = when (activeMode) {
+            Mode.CLASSIC -> Pitcher.choose(config, rng, side)
+            Mode.DERBY -> {
+                val isMoneyBall = modePitchesLeft == 1
+                modePitchesLeft = (modePitchesLeft - 1).coerceAtLeast(0)
+                bonusBall = isMoneyBall
+                if (isMoneyBall) banner("MONEY BALL!", "Double points!", 1f, 0.85f, 0.2f, 1.3f)
+                val t = if (rng.nextFloat() < 0.7f) PitchType.FASTBALL else PitchType.SLOWBALL
+                Pitcher.choose(config, rng, side, type = t, forceStrike = true, speedMultiplier = 0.92f)
+            }
+            Mode.TARGETS -> {
+                modePitchesLeft = (modePitchesLeft - 1).coerceAtLeast(0)
+                val t = if (rng.nextFloat() < 0.65f) PitchType.FASTBALL else PitchType.SLOWBALL
+                Pitcher.choose(config, rng, side, type = t, forceStrike = true, speedMultiplier = 0.94f)
+            }
+            Mode.STREAK -> {
+                val isFireball = hitStreak >= 3 && hitStreak % 4 == 3
+                bonusBall = isFireball
+                val speedMult = (0.94f + hitStreak * 0.055f + if (isFireball) 0.1f else 0f).coerceAtMost(1.55f)
+                val types = when {
+                    hitStreak >= 4 -> listOf(PitchType.FASTBALL, PitchType.CURVEBALL, PitchType.SLIDER)
+                    hitStreak >= 2 -> listOf(PitchType.FASTBALL, PitchType.CURVEBALL, PitchType.SLOWBALL)
+                    else -> listOf(PitchType.FASTBALL, PitchType.SLOWBALL)
+                }
+                val t = if (isFireball) PitchType.FASTBALL else types[rng.nextInt(types.size)]
+                if (isFireball) banner("FIREBALL!", "2x points!", 1f, 0.48f, 0.18f, 1.1f)
+                Pitcher.choose(config, rng, side, type = t, forceStrike = true, speedMultiplier = speedMult)
+            }
+        }
         releaseNanos = frame.nanoTime
         ballVisible = true
         trail.clear()
@@ -264,6 +381,27 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         resultCalled = true
         callTime = stateTime
         frame.sound.play(Sfx.MITT)
+        if (activeMode != Mode.CLASSIC) {
+            when (activeMode) {
+                Mode.DERBY -> {
+                    hrStreak = 0
+                    banner(if (swungThisPitch) "SWING AND A MISS" else "LET IT GO", "$modePitchesLeft pitches left", 1f, 0.55f, 0.4f, 1.3f)
+                    if (swungThisPitch) frame.sound.play(Sfx.AWW, 0.35f)
+                }
+                Mode.TARGETS -> {
+                    targetCombo = 0
+                    banner(if (swungThisPitch) "MISSED!" else "SWING!", "$modePitchesLeft pitches left", 1f, 0.6f, 0.4f, 1.3f)
+                }
+                Mode.STREAK -> {
+                    livesLeft = (livesLeft - 1).coerceAtLeast(0)
+                    hitStreak = 0
+                    banner(if (livesLeft == 0) "STREAK OVER!" else "STRIKE!", "$livesLeft ${if (livesLeft == 1) "life" else "lives"} left", 1f, 0.45f, 0.35f, 1.5f)
+                    frame.sound.play(Sfx.AWW, if (livesLeft == 0) 0.7f else 0.4f)
+                }
+                else -> {}
+            }
+            return
+        }
         val play = if (swungThisPitch || p.isStrike) rules.strike() else rules.ball()
         val (r, g, b) = Triple(1f, 0.45f, 0.35f)
         when (play.kind) {
@@ -325,9 +463,12 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         resultCalled = false
         fielded = false
         val start = p.positionAt(c.pitchTime, Vec3())
-        plan = Fielding.plan(start, c.exitSpeed, c.launchDegrees, c.sprayDegrees, config)
+        // HR Derby gives solid swings juiced pop for towering home runs!
+        val exitSpeed = if (activeMode == Mode.DERBY) c.exitSpeed * 1.24f else c.exitSpeed
+        val launch = if (activeMode == Mode.DERBY && c.quality > 0.45f) maxOf(c.launchDegrees, 24f) else c.launchDegrees
+        plan = if (activeMode == Mode.DERBY || activeMode == Mode.TARGETS) null else Fielding.plan(start, exitSpeed, launch, c.sprayDegrees, config)
         if (DEBUG) plan.let { println("  plan ${it?.result} ${it?.let { Fielding.POSITIONS[it.fielder].name }} t=${it?.time}") }
-        val b = BattedBall(start, c.exitSpeed, c.launchDegrees, c.sprayDegrees)
+        val b = BattedBall(start, exitSpeed, launch, c.sprayDegrees)
         // The camera frame that showed the contact arrived a little late: catch the ball up.
         val behind = ((frame.nanoTime - releaseNanos) / 1e9f - c.pitchTime).coerceIn(0f, 0.3f)
         b.step(behind)
@@ -387,6 +528,13 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     private fun callOut(sub: String, advanceRunners: Boolean) {
         resultCalled = true
         callTime = stateTime
+        if (activeMode == Mode.STREAK) {
+            livesLeft = (livesLeft - 1).coerceAtLeast(0)
+            hitStreak = 0
+            banner("OUT!", "$sub ($livesLeft ${if (livesLeft == 1) "life" else "lives"} left)", 1f, 0.5f, 0.4f, 1.8f)
+            frame.sound.play(Sfx.AWW, 0.6f)
+            return
+        }
         banner("OUT!", sub, 1f, 0.5f, 0.4f, 2f)
         frame.sound.play(Sfx.AWW, 0.6f)
         applyPlay(rules.fieldedOut(advanceRunners))
@@ -399,11 +547,17 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val fair = b.homeRun || (landing != null && Field.isFair(landing.x, landing.z))
         val feet = (b.carryDistance * Field.METERS_TO_FEET).toInt()
         if (!fair) {
-            val play = rules.foul()
             val tip = if ((lastContact?.timingError ?: 0f) < 0f) "a little later" else "a little earlier"
-            banner("FOUL BALL", if (rules.strikes == 2) "Strike ${rules.strikes}. Swing $tip!" else "Swing $tip!", 1f, 0.8f, 0.4f, 1.6f)
-            frame.sound.play(Sfx.AWW, 0.3f)
-            applyPlay(play)
+            if (activeMode == Mode.CLASSIC) {
+                val play = rules.foul()
+                banner("FOUL BALL", if (rules.strikes == 2) "Strike ${rules.strikes}. Swing $tip!" else "Swing $tip!", 1f, 0.8f, 0.4f, 1.6f)
+                frame.sound.play(Sfx.AWW, 0.3f)
+                applyPlay(play)
+            } else {
+                if (activeMode == Mode.DERBY) hrStreak = 0
+                banner("FOUL BALL", "Swing $tip!", 1f, 0.8f, 0.4f, 1.4f)
+                frame.sound.play(Sfx.AWW, 0.3f)
+            }
             return
         }
         val bases = when {
@@ -411,8 +565,77 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             pl != null -> pl.bases
             else -> Fielding.basesFor(b.carryDistance, b.hitWall)
         }
+        when (activeMode) {
+            Mode.DERBY -> {
+                val mult = if (bonusBall) 2 else 1
+                rules.batter.hits++
+                if (bases == 4) {
+                    rules.batter.homeRuns++
+                    hrStreak++
+                    bestHrStreak = maxOf(bestHrStreak, hrStreak)
+                    longestHrFeet = maxOf(longestHrFeet, feet)
+                    val pts = (500 + feet + (hrStreak - 1) * 150) * mult
+                    rules.batter.score += pts
+                    score = rules.batter.score
+                    val sub = if (hrStreak >= 2) "$feet ft  ·  $hrStreak HR streak!" else "$feet ft"
+                    banner(if (bonusBall) "MONEY BALL HR!" else "HOME RUN!", sub, 1f, 0.85f, 0.2f, 2.4f)
+                    floater("+$pts", aspect / 2f, 0.42f, 0.085f, 1f, 0.95f, 0.35f)
+                    frame.sound.play(Sfx.BIG_CHEER)
+                    frame.sound.play(Sfx.FANFARE, 0.8f)
+                    confetti(aspect * 0.3f, 0.7f, 65)
+                    confetti(aspect * 0.7f, 0.7f, 65)
+                } else {
+                    hrStreak = 0
+                    val pts = 150 * mult
+                    rules.batter.score += pts
+                    score = rules.batter.score
+                    banner("FAIR HIT", "$feet ft — swing higher for a HR!", 0.6f, 1f, 0.6f, 1.6f)
+                    floater("+$pts", aspect / 2f, 0.42f, 0.07f, 0.8f, 1f, 0.7f)
+                    frame.sound.play(Sfx.CHEER, 0.45f)
+                }
+                return
+            }
+            Mode.TARGETS -> {
+                rules.batter.hits++
+                if (bases == 4) rules.batter.homeRuns++
+                val pts = if (bases == 4) 150 else 50
+                rules.batter.score += pts
+                score = rules.batter.score
+                if (!poppedThisPitch) {
+                    banner(if (bases == 4) "HOME RUN!" else "NICE HIT!", "$feet ft — aim for the floating targets!", 0.65f, 0.95f, 1f, 1.5f)
+                    floater("+$pts", aspect / 2f, 0.42f, 0.065f, 0.75f, 0.95f, 1f)
+                }
+                frame.sound.play(Sfx.CHEER, if (bases == 4) 0.7f else 0.35f)
+                return
+            }
+            Mode.STREAK -> {
+                val mult = if (bonusBall) 2 else 1
+                rules.batter.hits++
+                if (bases == 4) {
+                    rules.batter.homeRuns++
+                    longestHrFeet = maxOf(longestHrFeet, feet)
+                }
+                hitStreak++
+                bestHitStreak = maxOf(bestHitStreak, hitStreak)
+                val pts = (bases * 100 + hitStreak * 25) * mult
+                rules.batter.score += pts
+                score = rules.batter.score
+                val titleTxt = if (bonusBall) "FIREBALL CRUSHED!" else if (bases == 4) "HOME RUN!" else "STREAK x$hitStreak!"
+                banner(titleTxt, "$feet ft  ·  Heat Lv ${hitStreak + 1}", if (bonusBall) 1f else 0.55f, if (bonusBall) 0.55f else 1f, if (bonusBall) 0.2f else 0.6f, 1.9f)
+                floater("+$pts", aspect / 2f, 0.42f, 0.08f, 1f, 0.95f, 0.4f)
+                if (bases == 4 || bonusBall) {
+                    frame.sound.play(Sfx.BIG_CHEER)
+                    confetti(aspect * 0.5f, 0.7f, 60)
+                } else {
+                    frame.sound.play(Sfx.CHEER, 0.45f + bases * 0.1f)
+                }
+                return
+            }
+            Mode.CLASSIC -> {}
+        }
         val play = rules.hit(bases)
         if (bases == 4) {
+            longestHrFeet = maxOf(longestHrFeet, feet)
             banner("HOME RUN!", "$feet ft", 1f, 0.85f, 0.2f, 2.6f)
             frame.sound.play(Sfx.BIG_CHEER)
             frame.sound.play(Sfx.FANFARE, 0.8f)
@@ -433,13 +656,25 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                 tg.popped = 1e-3f
                 targetsPopped++
                 rules.batter.targets++
-                rules.batter.score += tg.points
+                val mult = if (activeMode == Mode.TARGETS) {
+                    if (!poppedThisPitch) targetCombo++
+                    poppedThisPitch = true
+                    minOf(targetCombo, 5)
+                } else 1
+                val pts = tg.points * mult
+                rules.batter.score += pts
                 score = rules.batter.score
                 frame.sound.play(Sfx.POP, 1f, pan(tg.position))
                 frame.sound.play(Sfx.CHIME, 0.8f)
                 if (camera.project(tg.position, proj)) {
-                    floater("+${tg.points}", proj[0], proj[1] + 0.05f, 0.07f, 0.5f, 1f, 1f)
-                    floater(if (tg.golden) "GOLDEN STAR!" else "BONUS!", proj[0], proj[1] + 0.12f, 0.06f, 1f, 0.9f, 0.3f)
+                    floater("+$pts", proj[0], proj[1] + 0.05f, 0.07f, 0.5f, 1f, 1f)
+                    val tag = when {
+                        tg.golden && mult > 1 -> "GOLDEN x$mult!"
+                        tg.golden -> "GOLDEN STAR!"
+                        mult > 1 -> "COMBO x$mult!"
+                        else -> "BONUS!"
+                    }
+                    floater(tag, proj[0], proj[1] + 0.12f, 0.06f, 1f, 0.9f, 0.3f)
                     confetti(proj[0], proj[1], if (tg.golden) 70 else 35)
                 }
             }
@@ -454,11 +689,28 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             return "Player ${w.number} wins!"
         }
         val me = rules.players[0]
-        return when {
-            me.homeRuns >= 2 -> "${me.homeRuns} HOME RUNS! Superstar!"
-            me.runs > 0 -> "${me.runs} run${if (me.runs > 1) "s" else ""} and ${me.hits} hit${if (me.hits != 1) "s" else ""}!"
-            me.hits > 0 -> "${me.hits} hit${if (me.hits > 1) "s" else ""}! Great swinging!"
-            else -> "Nice try! Play again?"
+        return when (activeMode) {
+            Mode.DERBY -> when {
+                me.homeRuns >= 5 -> "${me.homeRuns} HOME RUNS! Derby Champion!"
+                me.homeRuns >= 1 -> "${me.homeRuns} HR · Longest $longestHrFeet ft!"
+                else -> "Great swings! Try Derby again?"
+            }
+            Mode.TARGETS -> when {
+                me.targets >= 8 -> "${me.targets} targets smashed! Sharpshooter!"
+                me.targets > 0 -> "${me.targets} targets hit! Great aim!"
+                else -> "Keep aiming for the floating targets!"
+            }
+            Mode.STREAK -> when {
+                bestHitStreak >= 8 -> "$bestHitStreak-hit streak! Unstoppable!"
+                bestHitStreak > 0 -> "Best streak: $bestHitStreak hits!"
+                else -> "Tough heat! Step back up!"
+            }
+            Mode.CLASSIC -> when {
+                me.homeRuns >= 2 -> "${me.homeRuns} HOME RUNS! Superstar!"
+                me.runs > 0 -> "${me.runs} run${if (me.runs > 1) "s" else ""} and ${me.hits} hit${if (me.hits != 1) "s" else ""}!"
+                me.hits > 0 -> "${me.hits} hit${if (me.hits != 1) "s" else ""}! Great swinging!"
+                else -> "Nice try! Play again?"
+            }
         }
     }
 
@@ -467,7 +719,13 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (rules.players.size == 1) {
             val me = rules.players[0]
             label("Score ${me.score}", aspect / 2f, 0.58f, 0.1f)
-            label("${me.runs} R   ${me.hits} H   ${me.homeRuns} HR   ${me.targets} stars", aspect / 2f, 0.5f, 0.045f, 0.85f, 0.9f, 1f)
+            val detail = when (activeMode) {
+                Mode.DERBY -> "${me.homeRuns} HR   ·   Longest $longestHrFeet ft   ·   Best streak $bestHrStreak"
+                Mode.TARGETS -> "${me.targets} targets   ·   ${me.hits} hits   ·   ${me.homeRuns} HR"
+                Mode.STREAK -> "Best streak $bestHitStreak   ·   ${me.hits} hits   ·   ${me.homeRuns} HR"
+                Mode.CLASSIC -> "${me.runs} R   ${me.hits} H   ${me.homeRuns} HR   ${me.targets} stars"
+            }
+            label(detail, aspect / 2f, 0.5f, 0.043f, 0.85f, 0.9f, 1f)
         } else {
             rules.players.forEachIndexed { i, pl ->
                 val c = TEAM[i]
@@ -630,15 +888,22 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (ballVisible && camera.project(ball, proj)) {
             val bx = proj[0]; val by = proj[1]; val s = proj[3]
             val size = (Field.BALL_RADIUS * s).coerceAtLeast(0.006f)
+            val (tr, tg, tb) = when {
+                !bonusBall -> Triple(0.75f, 1f, 0.45f)
+                activeMode == Mode.DERBY -> Triple(1f, 0.85f, 0.2f)
+                else -> Triple(1f, 0.42f, 0.14f)
+            }
+            val auraScale = if (bonusBall) 4.2f else 3f
+            val auraAlpha = if (bonusBall) 0.6f else 0.35f
             items += Item(proj[2] - 0.05f) {
                 // Comet trail so a fast ball is easy to follow.
                 for (i in 1 until trail.size) {
                     if (!camera.project(trail[i], proj)) continue
                     val k = 1f - i / trail.size.toFloat()
-                    shape(Shapes.GLOW, proj[0], proj[1], (Field.BALL_RADIUS * proj[3]).coerceAtLeast(0.006f) * 2.2f, 0.7f, 1f, 0.4f, 0.25f * k)
+                    shape(Shapes.GLOW, proj[0], proj[1], (Field.BALL_RADIUS * proj[3]).coerceAtLeast(0.006f) * (if (bonusBall) 2.9f else 2.2f), tr, tg, tb, (if (bonusBall) 0.42f else 0.25f) * k)
                 }
-                shape(Shapes.GLOW, bx, by, size * 3f, 0.75f, 1f, 0.45f, 0.35f)
-                shape(Shapes.BALL, bx, by, size, 1f, 1f, 1f, 1f, p1 = ballSpin)
+                shape(Shapes.GLOW, bx, by, size * auraScale, tr, tg, tb, auraAlpha)
+                shape(Shapes.BALL, bx, by, size, 1f, if (bonusBall && activeMode == Mode.STREAK) 0.82f else 1f, if (bonusBall) 0.65f else 1f, 1f, p1 = ballSpin)
             }
         }
         val bd = depthOf(-0.8f * side, 0.9f, 0f)
@@ -897,7 +1162,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val hh = 0.068f
         shape(Shapes.ROUND_RECT, cx, cy, half, 0.06f, 0.09f, 0.16f, 0.82f, p1 = hh / half, p2 = 0.025f / half, p3 = 1f)
 
-        // Players: name chip, score and runs; the batter's row is lit.
+        // Players: name chip, score and primary stat; the batter's row is lit.
         val left = cx - half + 0.03f
         val rows = rules.players.size
         rules.players.forEachIndexed { i, pl ->
@@ -909,39 +1174,80 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             val name = if (rows == 1) "SCORE" else "P${pl.number}"
             labelLeft(name, left + 0.035f, y, 0.036f, 0.85f, 0.9f, 1f, a)
             labelLeft("${pl.score}", left + 0.035f + labelWidth(name, 0.036f) + 0.025f, y, 0.042f, 1f, 0.95f, 0.5f, a)
-            labelLeft("R ${pl.runs}", left + 0.36f, y, 0.034f, 0.8f, 1f, 0.8f, a)
+            val stat = when (activeMode) {
+                Mode.CLASSIC -> "R ${pl.runs}"
+                Mode.DERBY -> "HR ${pl.homeRuns}"
+                Mode.TARGETS -> "TGT ${pl.targets}"
+                Mode.STREAK -> "H ${pl.hits}"
+            }
+            labelLeft(stat, left + 0.35f, y, 0.034f, 0.8f, 1f, 0.8f, a)
             if (up && rows > 1) shape(Shapes.DISC, left - 0.012f, y, 0.006f, 1f, 1f, 1f, 0.9f)
         }
 
-        // Count: balls, strikes, outs.
-        val cx2 = cx + 0.08f
-        fun dots(label: String, y: Float, lit: Int, max: Int, r: Float, g: Float, b: Float) {
-            labelLeft(label, cx2, y, 0.032f, 0.85f, 0.9f, 1f)
-            for (i in 0 until max) {
-                val x = cx2 + 0.045f + i * 0.03f
-                if (i < lit) shape(Shapes.DISC, x, y, 0.0105f, r, g, b) else shape(Shapes.RING, x, y, 0.0105f, 0.6f, 0.65f, 0.75f, 0.6f, p1 = 0.25f)
+        if (activeMode == Mode.CLASSIC) {
+            // Count: balls, strikes, outs.
+            val cx2 = cx + 0.08f
+            fun dots(label: String, y: Float, lit: Int, max: Int, r: Float, g: Float, b: Float) {
+                labelLeft(label, cx2, y, 0.032f, 0.85f, 0.9f, 1f)
+                for (i in 0 until max) {
+                    val x = cx2 + 0.045f + i * 0.03f
+                    if (i < lit) shape(Shapes.DISC, x, y, 0.0105f, r, g, b) else shape(Shapes.RING, x, y, 0.0105f, 0.6f, 0.65f, 0.75f, 0.6f, p1 = 0.25f)
+                }
+            }
+            dots("B", cy + 0.04f, rules.balls, 3, 0.35f, 0.9f, 0.45f)
+            dots("S", cy, rules.strikes, 2, 1f, 0.75f, 0.2f)
+            dots("O", cy - 0.04f, rules.batter.outs, 2, 1f, 0.3f, 0.3f)
+
+            // The bases diamond: lit where there's a runner.
+            val dx = cx + half - 0.1f
+            val dy = cy - 0.005f
+            val gap = 0.028f
+            val spots = listOf(dx + gap to dy, dx to dy + gap, dx - gap to dy)
+            for (i in 0..2) {
+                val (x, y) = spots[i]
+                val on = rules.bases[i]
+                val (r, g, b) = if (on) Triple(1f, 0.85f, 0.25f) else Triple(0.35f, 0.4f, 0.5f)
+                shape(Shapes.ROUND_RECT, x, y, 0.016f, r, g, b, if (on) 1f else 0.8f, p1 = 1f, p2 = 0.15f, angle = (PI / 4).toFloat())
+            }
+            shape(Shapes.ROUND_RECT, dx, dy - gap, 0.011f, 0.9f, 0.9f, 0.95f, 0.7f, p1 = 1f, p2 = 0.1f, angle = (PI / 4).toFloat())
+        } else {
+            val rx = cx + 0.25f
+            when (activeMode) {
+                Mode.DERBY -> {
+                    label("HR DERBY", rx, cy + 0.028f, 0.036f, 1f, 0.85f, 0.3f)
+                    val info = if (hrStreak >= 2) "LEFT $modePitchesLeft  ·  x$hrStreak HR" else "LEFT $modePitchesLeft  ·  ${longestHrFeet}ft"
+                    label(info, rx, cy - 0.024f, 0.032f, 0.88f, 0.95f, 1f)
+                }
+                Mode.TARGETS -> {
+                    label("TARGET BLITZ", rx, cy + 0.028f, 0.036f, 0.45f, 0.92f, 1f)
+                    val info = "LEFT $modePitchesLeft  ·  x${targetCombo.coerceAtLeast(1)}"
+                    label(info, rx, cy - 0.024f, 0.032f, 1f, 0.92f, 0.55f)
+                }
+                Mode.STREAK -> {
+                    label("STREAK x$hitStreak", rx, cy + 0.028f, 0.036f, 1f, 0.58f, 0.28f)
+                    val lx = cx + 0.11f
+                    labelLeft("LIVES", lx, cy - 0.024f, 0.03f, 0.85f, 0.9f, 1f)
+                    for (i in 0 until STREAK_LIVES) {
+                        val dx = lx + 0.13f + i * 0.034f
+                        if (i < livesLeft) {
+                            shape(Shapes.DISC, dx, cy - 0.024f, 0.0115f, 1f, 0.35f, 0.35f)
+                        } else {
+                            shape(Shapes.RING, dx, cy - 0.024f, 0.0115f, 0.6f, 0.65f, 0.75f, 0.55f, p1 = 0.25f)
+                        }
+                    }
+                }
+                Mode.CLASSIC -> Unit
             }
         }
-        dots("B", cy + 0.04f, rules.balls, 3, 0.35f, 0.9f, 0.45f)
-        dots("S", cy, rules.strikes, 2, 1f, 0.75f, 0.2f)
-        dots("O", cy - 0.04f, rules.batter.outs, 2, 1f, 0.3f, 0.3f)
 
-        // The bases diamond: lit where there's a runner.
-        val dx = cx + half - 0.1f
-        val dy = cy - 0.005f
-        val gap = 0.028f
-        val spots = listOf(dx + gap to dy, dx to dy + gap, dx - gap to dy)
-        for (i in 0..2) {
-            val (x, y) = spots[i]
-            val on = rules.bases[i]
-            val (r, g, b) = if (on) Triple(1f, 0.85f, 0.25f) else Triple(0.35f, 0.4f, 0.5f)
-            shape(Shapes.ROUND_RECT, x, y, 0.016f, r, g, b, if (on) 1f else 0.8f, p1 = 1f, p2 = 0.15f, angle = (PI / 4).toFloat())
-        }
-        shape(Shapes.ROUND_RECT, dx, dy - gap, 0.011f, 0.9f, 0.9f, 0.95f, 0.7f, p1 = 1f, p2 = 0.1f, angle = (PI / 4).toFloat())
-
-        // Under the board: the pitch that's coming (or just came), and who's up.
+        // Under the board: bonus ball alert, the pitch that's coming (or just came), and who's up.
         val p = pitch
-        if (p != null && (pitchState == PitchState.PITCHED || pitchState == PitchState.RESULT && batted == null)) {
+        val bonusActive = bonusBall && (pitchState == PitchState.WINDUP || pitchState == PitchState.PITCHED)
+        if (bonusActive) {
+            val tag = if (activeMode == Mode.DERBY) "MONEY BALL · 2x POINTS!" else "FIREBALL · 2x POINTS!"
+            val (r, g, b) = if (activeMode == Mode.DERBY) Triple(1f, 0.88f, 0.25f) else Triple(1f, 0.48f, 0.18f)
+            label(tag, cx, cy - hh - 0.038f, 0.044f, r, g, b)
+        } else if (p != null && (pitchState == PitchState.PITCHED || pitchState == PitchState.RESULT && batted == null)) {
             val (r, g, b) = PITCH_COLORS[p.type.ordinal]
             label("${p.type.label}  ${p.mph.toInt()} mph", cx, cy - hh - 0.04f, 0.042f, r, g, b)
         } else if (phase == Phase.PLAYING && rows > 1 && (pitchState == PitchState.WAITING || pitchState == PitchState.WINDUP)) {
@@ -954,6 +1260,10 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     companion object {
         var DEBUG = false
         const val TARGETS = 3
+        const val BLITZ_TARGETS = 6
+        const val DERBY_PITCHES = 10
+        const val TARGETS_PITCHES = 12
+        const val STREAK_LIVES = 3
         /** Points on ordinary targets (golden ones are worth 300); each has its own badge art. */
         val TARGET_POINTS = intArrayOf(50, 100, 200)
         const val PITCH_FOV = 46f
@@ -969,7 +1279,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val TEAM = listOf(Color(0.88f, 0.18f, 0.22f), Color(0.2f, 0.45f, 0.95f), Color(0.95f, 0.65f, 0.15f), Color(0.6f, 0.3f, 0.85f))
         val FIELD_TEAM = Color(0.12f, 0.55f, 0.32f)
         private val PITCH_COLORS = listOf(
-            Triple(1f, 0.55f, 0.4f), Triple(0.7f, 0.85f, 1f), Triple(0.75f, 1f, 0.6f), Triple(1f, 0.9f, 0.5f),
+            Triple(1f, 0.55f, 0.4f), Triple(0.7f, 0.85f, 1f), Triple(0.75f, 1f, 0.6f), Triple(0.9f, 0.9f, 0.5f),
         )
     }
 }

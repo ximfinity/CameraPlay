@@ -1,8 +1,12 @@
 package com.openplay
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Display
 import android.view.View
 import android.view.WindowManager
@@ -55,12 +59,33 @@ class MainActivity : AppCompatActivity() {
     /** False after the player stops showing on a TV, so the same display isn't grabbed again. */
     private var autoPresent = true
     private var cameraRunning = false
+    private var customPlayer: MediaPlayer? = null
+    private var wantCustomMusic = false
+    private var activityResumed = false
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera() else {
             toast(getString(R.string.permission_camera_denied))
             showHint(getString(R.string.no_camera_hint), 8000)
         }
+    }
+
+    private val pickSongLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Some document providers only grant temporary access; still playable for this session.
+        }
+        val name = queryDisplayName(uri) ?: "Custom Song"
+        releaseCustomMusic()
+        prefs.customSongUri = uri.toString()
+        prefs.customSongName = name
+        settings.customSongName = name
+        settings.of("dance").mode = "custom"
+        prefs.saveGame(settings, "dance")
+        updateCustomSongUi()
+        toast(getString(R.string.song_current, name))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +97,13 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         val engine = GameEngine(sound, poses, touches, settings, prefs, poses)
         prefs.load(settings, engine.games.map { it.id })
+        settings.onGameChanged = { id -> prefs.saveGame(settings, id) }
+        settings.onDancePlayback = { playing, customMode ->
+            runOnUiThread {
+                wantCustomMusic = playing && customMode
+                syncCustomMusic()
+            }
+        }
         poses.mirror = prefs.mirror
         poses.thumbnails = settings.showCameraWindow
         sound.enabled = prefs.sound
@@ -146,18 +178,23 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         hideSystemBars()
         presentation?.onResume() ?: binding.glView.onResume()
         sound.start()
+        syncCustomMusic()
     }
 
     override fun onPause() {
+        activityResumed = false
+        syncCustomMusic()
         presentation?.onPause() ?: binding.glView.onPause()
         sound.stop()
         super.onPause()
     }
 
     override fun onDestroy() {
+        releaseCustomMusic()
         poses.close()
         camera.shutdown()
         super.onDestroy()
@@ -177,7 +214,7 @@ class MainActivity : AppCompatActivity() {
         poses.start(lifecycleScope)
         lifecycleScope.launch {
             cameraRunning = try {
-                camera.start(poses, prefs.frontCamera)
+                camera.start(poses, prefs.frontCamera, prefs.wideLens)
             } catch (t: Throwable) {
                 false
             }
@@ -232,6 +269,16 @@ class MainActivity : AppCompatActivity() {
             settings.of(id).leftHanded = checked
             prefs.saveGame(settings, id)
         }
+        pickSongButton.setOnClickListener {
+            pickSongLauncher.launch(arrayOf("audio/*"))
+        }
+        clearSongButton.setOnClickListener {
+            releaseCustomMusic()
+            prefs.customSongUri = null
+            prefs.customSongName = null
+            settings.customSongName = null
+            updateCustomSongUi()
+        }
         selectPanelGame(renderer.engine.game.id)
 
         (if (prefs.frontCamera) frontChip else backChip).isChecked = true
@@ -239,6 +286,13 @@ class MainActivity : AppCompatActivity() {
             val front = ids.firstOrNull() != backChip.id
             if (front == prefs.frontCamera) return@setOnCheckedStateChangeListener
             prefs.frontCamera = front
+            restartCamera()
+        }
+
+        wideLensSwitch.isChecked = prefs.wideLens
+        wideLensSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked == prefs.wideLens) return@setOnCheckedChangeListener
+            prefs.wideLens = checked
             restartCamera()
         }
 
@@ -257,6 +311,7 @@ class MainActivity : AppCompatActivity() {
         soundSwitch.setOnCheckedChangeListener { _, checked ->
             prefs.sound = checked
             sound.enabled = checked
+            syncCustomMusic()
         }
     }
 
@@ -285,7 +340,83 @@ class MainActivity : AppCompatActivity() {
         twoPlayerSwitch.isChecked = o.players == 2
         leftHandedSwitch.visibility = if (g.offersHandedness) View.VISIBLE else View.GONE
         leftHandedSwitch.isChecked = o.leftHanded
+        danceMusicSection.visibility = if (id == "dance") View.VISIBLE else View.GONE
+        if (id == "dance") updateCustomSongUi()
         panelGame = id
+    }
+
+    private fun updateCustomSongUi() = with(binding) {
+        val name = prefs.customSongName?.takeIf { it.isNotBlank() }
+        if (name != null) {
+            customSongText.text = getString(R.string.song_current, name)
+            clearSongButton.visibility = View.VISIBLE
+        } else {
+            customSongText.text = getString(R.string.song_background)
+            clearSongButton.visibility = View.GONE
+        }
+    }
+
+    // --- Dance Party! local audio file playback ---------------------------------------------
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.substringBeforeLast('.') else null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun syncCustomMusic() {
+        val uriStr = prefs.customSongUri
+        val shouldPlay = wantCustomMusic && activityResumed && !renderer.engine.paused && prefs.sound && !uriStr.isNullOrBlank()
+        if (!shouldPlay) {
+            if (!wantCustomMusic || uriStr.isNullOrBlank()) {
+                releaseCustomMusic()
+            } else {
+                try {
+                    customPlayer?.takeIf { it.isPlaying }?.pause()
+                } catch (_: IllegalStateException) {
+                    releaseCustomMusic()
+                }
+            }
+            return
+        }
+        val existing = customPlayer
+        if (existing != null) {
+            try {
+                if (!existing.isPlaying) existing.start()
+            } catch (_: IllegalStateException) {
+                releaseCustomMusic()
+            }
+            return
+        }
+        try {
+            val mp = MediaPlayer()
+            mp.setDataSource(this, Uri.parse(uriStr))
+            mp.isLooping = true
+            mp.setVolume(0.85f, 0.85f)
+            mp.prepare()
+            mp.start()
+            customPlayer = mp
+        } catch (_: Throwable) {
+            releaseCustomMusic()
+            toast(getString(R.string.song_pick_failed))
+        }
+    }
+
+    private fun releaseCustomMusic() {
+        val mp = customPlayer ?: return
+        customPlayer = null
+        try {
+            if (mp.isPlaying) mp.stop()
+        } catch (_: Throwable) {
+        }
+        try {
+            mp.release()
+        } catch (_: Throwable) {
+        }
     }
 
     private fun togglePanel() {
@@ -294,6 +425,7 @@ class MainActivity : AppCompatActivity() {
         panel.visibility = if (show) View.VISIBLE else View.GONE
         binding.menuButton.visibility = if (show) View.GONE else View.VISIBLE
         renderer.engine.paused = show
+        syncCustomMusic()
         if (show) {
             // Open on the settings of the game being played (or picked last).
             selectPanelGame(renderer.engine.game.id)
@@ -309,10 +441,11 @@ class MainActivity : AppCompatActivity() {
             engine.frame.input.hasBody -> "player in view"
             else -> "looking for a player"
         }
+        val lens = if (cameraRunning) String.format(Locale.US, " · %.1fx lens", camera.activeZoomRatio) else ""
         val err = engine.lastError?.let { "\n⚠ $it" } ?: ""
         binding.statusText.text = String.format(
-            Locale.US, "%.0f fps · %s\npose %.0f/s, %d ms%s",
-            engine.fps, cam, poses.posesPerSecond, poses.lastInferenceMs, err,
+            Locale.US, "%.0f fps · %s%s\npose %.0f/s, %d ms%s",
+            engine.fps, cam, lens, poses.posesPerSecond, poses.lastInferenceMs, err,
         )
     }
 

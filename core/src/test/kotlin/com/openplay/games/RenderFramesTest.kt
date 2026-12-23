@@ -190,6 +190,18 @@ class RenderFramesTest {
         hd.capture("39_exit_gesture")
         hd.gl.write(File(out, "dance.json"), hd.width, hd.height)
 
+        // Baseball HR Derby mode gameplay HUD.
+        val derby = Harness(Difficulty.ALL_STAR, gameId = "baseball")
+        derby.settings.of("baseball").mode = BaseballGame.Mode.DERBY.id
+        derby.bot.aimAtPitch = true
+        derby.bot.jitter = 0.02f
+        val dGame = derby.engine.game as BaseballGame
+        derby.runUntil(10f) { dGame.phase == CameraGame.Phase.PLAYING }
+        derby.runUntil(40f) { dGame.homeRuns >= 1 && dGame.pitchState == BaseballGame.PitchState.PITCHED }
+        derby.runSeconds(0.25f)
+        derby.capture("40_baseball_derby")
+        derby.gl.write(File(out, "derby.json"), derby.width, derby.height)
+
         // The home screen with all seven games.
         val home = Harness(gameId = null)
         val i = home.engine.games.indexOfFirst { it.id == "dance" }

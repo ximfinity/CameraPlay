@@ -92,6 +92,9 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         shownFor = 0f
     }
 
+    /** Called by the engine just before switching away to another screen. */
+    open fun onHide() {}
+
     // --- Hooks -----------------------------------------------------------------------------------
 
     /** Per-frame logic. */

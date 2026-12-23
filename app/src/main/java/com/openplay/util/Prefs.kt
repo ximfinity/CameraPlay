@@ -13,6 +13,10 @@ class Prefs(context: Context) : ScoreStore {
         get() = p.getBoolean("frontCamera", true)
         set(v) = p.edit().putBoolean("frontCamera", v).apply()
 
+    var wideLens: Boolean
+        get() = p.getBoolean("wideLens", true)
+        set(v) = p.edit().putBoolean("wideLens", v).apply()
+
     var mirror: Boolean
         get() = p.getBoolean("mirror", true)
         set(v) = p.edit().putBoolean("mirror", v).apply()
@@ -25,9 +29,18 @@ class Prefs(context: Context) : ScoreStore {
         get() = p.getBoolean("firstRun", true)
         set(v) = p.edit().putBoolean("firstRun", v).apply()
 
+    var customSongUri: String?
+        get() = p.getString("dance/customSongUri", null)
+        set(v) = p.edit().putString("dance/customSongUri", v).apply()
+
+    var customSongName: String?
+        get() = p.getString("dance/customSongName", null)
+        set(v) = p.edit().putString("dance/customSongName", v).apply()
+
     /** Loads the camera window switch and each game's own settings ([gameIds]). */
     fun load(settings: GameSettings, gameIds: List<String>) {
         settings.showCameraWindow = p.getBoolean("cameraWindow", true)
+        settings.customSongName = customSongName
         // Before settings were per game there was one difficulty for all games: start from it.
         val oldDifficulty = p.getString("difficulty", null)
         for (id in gameIds) {
@@ -36,6 +49,7 @@ class Prefs(context: Context) : ScoreStore {
                 ?: Difficulty.ROOKIE
             o.players = p.getInt("players/$id", if (id == "baseball") p.getInt("players", 1) else 1).coerceIn(1, 2)
             o.leftHanded = p.getBoolean("leftHanded/$id", false)
+            o.mode = p.getString("mode/$id", "") ?: ""
         }
     }
 
@@ -49,6 +63,7 @@ class Prefs(context: Context) : ScoreStore {
             .putString("difficulty/$gameId", o.difficulty.name)
             .putInt("players/$gameId", o.players)
             .putBoolean("leftHanded/$gameId", o.leftHanded)
+            .putString("mode/$gameId", o.mode)
             .apply()
     }
 

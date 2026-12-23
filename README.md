@@ -32,11 +32,13 @@ screen hands-free. The phone's Back button and tapping also work.
 
 ## Dance Party!
 
-A cartoon dance coach grooves on a glowing neon stage to a beat-synced synthesized pop song,
-striking a sequence of dance moves (Hands Up, Airplane, Reach Left/Right, Super Flex, Disco
-Left/Right, Drop Low). Mirror the coach's moves before the 4-beat bar finishes to fill your
-spotlight meter and score **Good**, **Great**, or **Perfect** with streak bonuses. Tempo and
-move variety scale across Rookie, All-Star, and Pro.
+A cartoon dance coach grooves on a glowing neon stage, striking a sequence of dance moves (Hands
+Up, Airplane, Reach Left/Right, Super Flex, Disco Left/Right, Drop Low). Mirror the coach's moves
+before the 4-beat bar finishes to fill your spotlight meter and score **Good**, **Great**, or
+**Perfect** with streak bonuses. Pick between **Disco Pop**, **Funky Groove**, **Electro Party**,
+or **My Music** right on the start screen — in **My Music** mode, pick a local MP3/M4A file in
+Settings or leave it empty to play **Spotify / YouTube Music** in the background while the coach
+grooves visually to the beat. Tempo and move variety scale across Rookie, All-Star, and Pro.
 
 ## Temple Quest
 
@@ -90,12 +92,20 @@ Rookies play four holes with a bigger cup and the aim nudged toward it.
 
 ## Settings for each game
 
-The gear (top right) opens the settings. Under **Game settings**, pick a game, then set its own
-difficulty and options: each game remembers its own (Batter Up! adds two players and a
-left-handed batter). The panel opens on the game being played. Camera, mirror, sound and the
-camera window apply to every game.
+Every game lets you pick its **Difficulty** (`Rookie`, `All-Star`, `Pro`) — and gameplay **Mode**
+where available — right on its start screen by hovering your hand or tapping, before raising both
+hands to start. The gear (top right) opens full settings, including **Wide lens (0.5x rear / 0.7x
+front)** (on by default so players standing closer to the TV stay fully in view), **Dance Party!
+music** (local MP3/M4A picker or background app), mirror, sound, and the camera window.
 
 ## Batter Up!
+
+Batter Up! offers **4 modes** selectable right on the start screen (each with its own high scores):
+
+- **Classic** — Full baseball rules (balls, strikes, walks, 3 outs, runners on base, bonus stars).
+- **HR Derby** — 10 grooved strike pitches with juiced power, longest home run tracking (ft), HR streaks, and a **2× Golden Money Ball** on pitch 10.
+- **Target Blitz** — 12 pitches with 6 floating targets across the outfield and a consecutive-pitch target combo multiplier.
+- **Heat Streak** — Survival pitch machine with 3 lives: every hit increases pitch speed and unlocks breaking balls, with a glowing **2× Fireball** every 4th hit!
 
 A cartoon kid stands in the batter's box, beside the plate (on the left for a right-hander, on
 the right for a lefty: the stance is right-handed unless **Left-handed batter** is switched on in

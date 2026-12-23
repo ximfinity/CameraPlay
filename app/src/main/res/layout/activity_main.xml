@@ -151,6 +151,41 @@
                 android:layout_height="wrap_content"
                 android:text="@string/left_handed" />
 
+            <LinearLayout
+                android:id="@+id/danceMusicSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView style="@style/PanelSection" android:text="@string/section_dance_music" />
+
+                <TextView
+                    android:id="@+id/customSongText"
+                    style="@style/PanelBody"
+                    android:text="@string/song_background" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/pickSongButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/pick_song" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/clearSongButton"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/clear_song"
+                    android:visibility="gone" />
+
+                <TextView
+                    style="@style/PanelBody"
+                    android:text="@string/dance_music_help" />
+            </LinearLayout>
+
             <TextView style="@style/PanelSection" android:text="@string/section_camera" />
 
             <com.google.android.material.chip.ChipGroup
@@ -175,6 +210,11 @@
                     android:text="@string/camera_back" />
             </com.google.android.material.chip.ChipGroup>
 
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/wideLensSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/wide_lens" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/cameraWindowSwitch"

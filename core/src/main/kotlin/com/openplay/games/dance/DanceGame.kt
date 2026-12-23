@@ -29,8 +29,31 @@ import kotlin.math.sin
 class DanceGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("dance", "Dance Party!", settings, scores) {
 
-    override val howToPlay = "Watch the dance coach groove to the music\n" +
-        "and match each move before the beat finishes!"
+    /** Selectable songs and My Music mode shown on Dance Party!'s start screen. */
+    enum class Song(val id: String, val label: String, val bpmShift: Float) {
+        DISCO("disco", "Disco Pop", 0f),
+        FUNKY("funky", "Funky Groove", -4f),
+        ELECTRO("electro", "Electro Party", 6f),
+        CUSTOM("custom", "My Music", 0f),
+    }
+
+    val song: Song
+        get() = Song.entries.firstOrNull { it.id == selectedModeId } ?: Song.DISCO
+
+    override val startModes = Song.entries.map { ModeOption(it.id, it.label) }
+
+    override val howToPlay: String
+        get() = when (song) {
+            Song.CUSTOM -> {
+                val picked = settings.customSongName?.takeIf { it.isNotBlank() }
+                if (picked != null) {
+                    "Playing: $picked\nWatch the coach and match each move to the beat!"
+                } else {
+                    "Play Spotify / YouTube Music in the background, or pick an MP3 in Settings.\nMatch each move before the beat finishes!"
+                }
+            }
+            else -> "Watch the dance coach groove to ${song.label}\nand match each move before the beat finishes!"
+        }
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith your whole body in view and room to groove!"
     override val tagline = "Match moves to the music"
 
@@ -105,6 +128,7 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
 
     private lateinit var stageShader: GlProgram
     private lateinit var tune: Tuning
+    private var activeSong = Song.DISCO
 
     // Routine and rhythm clock.
     val routine = ArrayList<Move>()
@@ -153,10 +177,15 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
         stageShader = gl.shaders.program("fullscreen.vert", "dance.frag")
     }
 
+    override fun onPhaseChanged(phase: Phase) {
+        settings.onDancePlayback?.invoke(phase == Phase.PLAYING, activeSong == Song.CUSTOM)
+    }
+
     // --- Round flow -----------------------------------------------------------------------------
 
     override fun startRound() {
-        tune = tuningFor(difficulty)
+        activeSong = song
+        tune = tuningFor(difficulty, activeSong)
         routine.clear()
         var prev: Move? = null
         repeat(tune.totalMoves) {
@@ -185,19 +214,19 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
         snapCoachTo(currentMove)
     }
 
-    private fun tuningFor(d: Difficulty) = when (d) {
+    private fun tuningFor(d: Difficulty, s: Song = activeSong) = when (d) {
         Difficulty.ROOKIE -> Tuning(
-            bpm = 92f, totalMoves = 14,
+            bpm = 92f + s.bpmShift, totalMoves = 14,
             pool = listOf(Move.HANDS_UP, Move.T_POSE, Move.LEFT_HIGH, Move.RIGHT_HIGH, Move.FLEX),
             matchThreshold = 0.55f, holdTarget = 0.45f,
         )
         Difficulty.ALL_STAR -> Tuning(
-            bpm = 108f, totalMoves = 18,
+            bpm = 108f + s.bpmShift, totalMoves = 18,
             pool = Move.entries,
             matchThreshold = 0.62f, holdTarget = 0.55f,
         )
         Difficulty.PRO -> Tuning(
-            bpm = 122f, totalMoves = 22,
+            bpm = 122f + s.bpmShift, totalMoves = 22,
             pool = Move.entries,
             matchThreshold = 0.7f, holdTarget = 0.62f,
         )
@@ -206,7 +235,7 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
     override fun statusText() = "Move ${minOf(moveIndex + 1, routine.size.coerceAtLeast(1))}/${routine.size.coerceAtLeast(1)}"
 
     override fun updateAlways(dt: Float) {
-        if (!::tune.isInitialized) tune = tuningFor(difficulty)
+        if (!::tune.isInitialized) tune = tuningFor(difficulty, song)
         val body = frame.input.body
         body.anchorOffsetX = aspect * 0.19f
         body.anchorY = 0.29f
@@ -362,9 +391,9 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
         label("$matchedMoves / ${routine.size} moves   ·   $perfectMoves perfect   ·   Best streak $bestStreak", aspect / 2f, 0.5f, 0.042f, 0.85f, 0.95f, 1f)
     }
 
-    // --- Beat-synced synthesized pop song -------------------------------------------------------
+    // --- Beat-synced synthesized dance tracks ---------------------------------------------------
 
-    /** Plays one 8th-note step of a joyful, looping 4-bar kids dance song (C - G - Am - F). */
+    /** Plays one 8th-note step of the selected dance track (or pulses silently in My Music mode). */
     private fun playMusicStep(step: Int, stepSec: Float) {
         val inBar = step % 8
         val bar = (step / 8) % 4
@@ -377,29 +406,58 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
             spawnNotes(aspect * 0.31f, 0.66f, 1)
         }
 
-        // Drums: four-on-the-floor kick, bright clap on 2 & 4, crisp offbeat hi-hats.
-        if (inBar == 0 || inBar == 4 || (chorus && inBar == 6)) snd.play(Sfx.KICK, 0.65f, 0f)
-        if (inBar == 2 || inBar == 6) snd.play(Sfx.CLAP, 0.45f, 0f)
-        if (inBar % 2 == 1) snd.play(Sfx.HIHAT, 0.3f, if (inBar == 1 || inBar == 5) -0.25f else 0.25f)
+        // In My Music mode, keep the beat visuals pulsing while the player's own song plays.
+        if (activeSong == Song.CUSTOM) return
 
-        // Bouncy disco octave bassline following C -> G -> Am -> F.
-        val bassRoot = BASS_ROOTS[bar]
-        val bassFreq = if (inBar % 2 == 0) bassRoot else bassRoot * 2f
-        if (inBar == 0 || inBar == 2 || inBar == 4 || inBar == 5 || inBar == 6) {
-            snd.playNote(bassFreq, stepSec * 0.85f, Wave.TRIANGLE, 0.28f, -0.15f)
-        }
+        when (activeSong) {
+            Song.DISCO -> {
+                // Four-on-the-floor kick, bright clap on 2 & 4, crisp offbeat hi-hats.
+                if (inBar == 0 || inBar == 4 || (chorus && inBar == 6)) snd.play(Sfx.KICK, 0.65f, 0f)
+                if (inBar == 2 || inBar == 6) snd.play(Sfx.CLAP, 0.45f, 0f)
+                if (inBar % 2 == 1) snd.play(Sfx.HIHAT, 0.3f, if (inBar == 1 || inBar == 5) -0.25f else 0.25f)
 
-        // Chord stabs on beats 2 & 4.
-        if (inBar == 2 || inBar == 6) {
-            val chord = CHORDS[bar]
-            for (f in chord) snd.playNote(f, stepSec * 0.75f, Wave.SINE, 0.09f, 0.2f)
-        }
+                val bassRoot = BASS_ROOTS[bar]
+                val bassFreq = if (inBar % 2 == 0) bassRoot else bassRoot * 2f
+                if (inBar == 0 || inBar == 2 || inBar == 4 || inBar == 5 || inBar == 6) {
+                    snd.playNote(bassFreq, stepSec * 0.85f, Wave.TRIANGLE, 0.28f, -0.15f)
+                }
+                if (inBar == 2 || inBar == 6) {
+                    for (f in CHORDS[bar]) snd.playNote(f, stepSec * 0.75f, Wave.SINE, 0.09f, 0.2f)
+                }
+                val noteHz = (if (chorus) MELODY_CHORUS[bar] else MELODY_VERSE[bar])[inBar]
+                if (noteHz > 0f) {
+                    snd.playNote(noteHz, stepSec * 1.1f, if (chorus) Wave.SQUARE else Wave.SINE, if (chorus) 0.13f else 0.2f, 0.1f)
+                }
+            }
+            Song.FUNKY -> {
+                // Syncopated funk drums with upbeat groove.
+                if (inBar == 0 || inBar == 3 || inBar == 4 || (chorus && inBar == 7)) snd.play(Sfx.KICK, 0.68f, 0f)
+                if (inBar == 2 || inBar == 6) snd.play(Sfx.CLAP, 0.52f, 0f)
+                if (inBar != 2 && inBar != 6) snd.play(Sfx.HIHAT, if (inBar % 2 == 1) 0.32f else 0.18f, if (inBar < 4) -0.2f else 0.2f)
 
-        // Catchy lead melody (verse vs higher chorus phrase).
-        val pattern = if (chorus) MELODY_CHORUS[bar] else MELODY_VERSE[bar]
-        val noteHz = pattern[inBar]
-        if (noteHz > 0f) {
-            snd.playNote(noteHz, stepSec * 1.1f, if (chorus) Wave.SQUARE else Wave.SINE, if (chorus) 0.13f else 0.2f, 0.1f)
+                // Slappy minor-pentatonic bassline (Dm - G - Bb - A).
+                val bHz = FUNK_BASS[bar][inBar]
+                if (bHz > 0f) snd.playNote(bHz, stepSec * 0.72f, Wave.TRIANGLE, 0.32f, -0.2f)
+                if (inBar == 1 || inBar == 5) {
+                    for (f in FUNK_CHORDS[bar]) snd.playNote(f, stepSec * 0.55f, Wave.SINE, 0.085f, 0.22f)
+                }
+                val lead = (if (chorus) FUNK_CHORUS[bar] else FUNK_VERSE[bar])[inBar]
+                if (lead > 0f) snd.playNote(lead, stepSec * 0.8f, Wave.SQUARE, 0.12f, 0.15f)
+            }
+            Song.ELECTRO -> {
+                // Driving electro 4-on-the-floor with sparkling arcade arpeggios (G - D - Em - C).
+                if (inBar % 2 == 0) snd.play(Sfx.KICK, 0.65f, 0f)
+                if (inBar == 2 || inBar == 6) snd.play(Sfx.CLAP, 0.48f, 0f)
+                if (inBar % 2 == 1) snd.play(Sfx.HIHAT, 0.34f, if (inBar == 1 || inBar == 5) -0.3f else 0.3f)
+
+                val root = ELECTRO_BASS[bar]
+                snd.playNote(if (inBar % 2 == 0) root else root * 2f, stepSec * 0.7f, Wave.TRIANGLE, 0.27f, -0.15f)
+                val arp = ELECTRO_ARP[bar][inBar]
+                snd.playNote(arp, stepSec * 0.65f, Wave.SINE, 0.13f, -0.2f)
+                val lead = (if (chorus) ELECTRO_CHORUS[bar] else ELECTRO_VERSE[bar])[inBar]
+                if (lead > 0f) snd.playNote(lead, stepSec * 0.95f, Wave.SQUARE, 0.13f, 0.18f)
+            }
+            Song.CUSTOM -> Unit
         }
     }
 
@@ -731,6 +789,53 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
             floatArrayOf(783.99f, 659.25f, 587.33f, 659.25f, 783.99f, 0f, 587.33f, 0f),
             floatArrayOf(880.00f, 0f, 880.00f, 783.99f, 659.25f, 0f, 523.25f, 0f),
             floatArrayOf(698.46f, 783.99f, 880.00f, 783.99f, 659.25f, 0f, 523.25f, 0f),
+        )
+
+        // Funky Groove: Dm - G - Bb - A syncopated bass, stabs, and pentatonic lead.
+        private val FUNK_BASS = arrayOf(
+            floatArrayOf(146.83f, 0f, 146.83f, 174.61f, 0f, 220.00f, 196.00f, 146.83f),
+            floatArrayOf(98.00f, 0f, 196.00f, 146.83f, 0f, 196.00f, 174.61f, 146.83f),
+            floatArrayOf(116.54f, 0f, 116.54f, 146.83f, 0f, 174.61f, 146.83f, 116.54f),
+            floatArrayOf(110.00f, 0f, 220.00f, 164.81f, 146.83f, 0f, 130.81f, 110.00f),
+        )
+        private val FUNK_CHORDS = arrayOf(
+            floatArrayOf(293.66f, 349.23f, 440.00f),
+            floatArrayOf(196.00f, 246.94f, 293.66f),
+            floatArrayOf(233.08f, 293.66f, 349.23f),
+            floatArrayOf(220.00f, 277.18f, 329.63f),
+        )
+        private val FUNK_VERSE = arrayOf(
+            floatArrayOf(587.33f, 0f, 523.25f, 587.33f, 0f, 698.46f, 587.33f, 0f),
+            floatArrayOf(0f, 523.25f, 587.33f, 0f, 440.00f, 523.25f, 0f, 392.00f),
+            floatArrayOf(466.16f, 0f, 523.25f, 587.33f, 0f, 698.46f, 659.25f, 0f),
+            floatArrayOf(587.33f, 0f, 523.25f, 440.00f, 0f, 523.25f, 587.33f, 0f),
+        )
+        private val FUNK_CHORUS = arrayOf(
+            floatArrayOf(880.00f, 0f, 783.99f, 698.46f, 587.33f, 0f, 698.46f, 0f),
+            floatArrayOf(783.99f, 0f, 698.46f, 587.33f, 523.25f, 0f, 587.33f, 0f),
+            floatArrayOf(698.46f, 0f, 783.99f, 880.00f, 0f, 783.99f, 698.46f, 0f),
+            floatArrayOf(659.25f, 698.46f, 783.99f, 0f, 659.25f, 0f, 587.33f, 0f),
+        )
+
+        // Electro Party: G - D - Em - C arcade synth progression.
+        private val ELECTRO_BASS = floatArrayOf(98.00f, 146.83f, 82.41f, 130.81f)
+        private val ELECTRO_ARP = arrayOf(
+            floatArrayOf(392.00f, 493.88f, 587.33f, 493.88f, 392.00f, 493.88f, 587.33f, 783.99f),
+            floatArrayOf(293.66f, 369.99f, 440.00f, 369.99f, 293.66f, 369.99f, 440.00f, 587.33f),
+            floatArrayOf(329.63f, 392.00f, 493.88f, 392.00f, 329.63f, 392.00f, 493.88f, 659.25f),
+            floatArrayOf(261.63f, 329.63f, 392.00f, 329.63f, 261.63f, 329.63f, 392.00f, 523.25f),
+        )
+        private val ELECTRO_VERSE = arrayOf(
+            floatArrayOf(783.99f, 0f, 659.25f, 0f, 587.33f, 0f, 493.88f, 587.33f),
+            floatArrayOf(739.99f, 0f, 587.33f, 0f, 440.00f, 0f, 587.33f, 0f),
+            floatArrayOf(659.25f, 0f, 783.99f, 0f, 987.77f, 0f, 783.99f, 659.25f),
+            floatArrayOf(523.25f, 0f, 659.25f, 0f, 783.99f, 0f, 587.33f, 0f),
+        )
+        private val ELECTRO_CHORUS = arrayOf(
+            floatArrayOf(783.99f, 880.00f, 987.77f, 0f, 987.77f, 880.00f, 783.99f, 0f),
+            floatArrayOf(880.00f, 783.99f, 739.99f, 0f, 587.33f, 0f, 739.99f, 880.00f),
+            floatArrayOf(987.77f, 0f, 880.00f, 783.99f, 659.25f, 0f, 783.99f, 0f),
+            floatArrayOf(1046.50f, 0f, 987.77f, 880.00f, 783.99f, 0f, 587.33f, 0f),
         )
     }
 }
