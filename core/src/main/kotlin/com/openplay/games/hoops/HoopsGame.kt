@@ -55,6 +55,8 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     /** True once the hands have been back down near the chest since the last shot. */
     private var loaded = true
     private var netShake = 0f
+    private var swishFlash = 0f
+    private var swishGold = false
     /** The strength of the last shot (1 = perfect), for tests. */
     var lastPower = 0f
         private set
@@ -72,6 +74,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         timeLeft = ROUND_SECONDS
         reload = 0f
         loaded = true
+        swishFlash = 0f
     }
 
     override fun statusText() = "$made / $attempts   ${timeLeft.toInt()} s"
@@ -84,6 +87,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         val range = aspect * 0.22f
         hoopX = aspect / 2f + if (phase == Phase.PLAYING) sin(frame.time * hoopSpeed) * range * (if (hoopSpeed > 0f) 1f else 0f) else 0f
         netShake = (netShake - dt * 2f).coerceAtLeast(0f)
+        swishFlash = (swishFlash - dt * 1.8f).coerceAtLeast(0f)
         shot?.let { s ->
             s.t += dt / s.duration
             if (s.t >= 1f && !s.done) { s.done = true; land(s) }
@@ -171,6 +175,8 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
                 val bonus = if (streak >= 3) minOf(streak, 8) * 10 else 0
                 addScore((if (swish) 150 else 100) + bonus, hoopX, HOOP_Y + 0.1f)
                 netShake = 1f
+                swishFlash = 1f
+                swishGold = swish || streak >= 3
                 frame.sound.play(if (swish) Sfx.CHIME else Sfx.POP, 1f, pan)
                 if (swish) banner("SWISH!", if (streak >= 3) "$streak in a row!" else "", 0.5f, 1f, 0.7f, 1.2f)
                 else if (streak >= 3) banner("$streak in a row!", "", 1f, 0.8f, 0.3f, 1.2f)
@@ -189,11 +195,9 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         }
     }
 
-    /** Where shot [s] is at its progress t (screen x, y, radius). */
-    private fun ballAt(s: Shot, out: FloatArray) {
-        val t = s.t
+    /** Where shot [s] is at progress [t] (screen x, y, radius). */
+    private fun ballAtT(s: Shot, t: Float, out: FloatArray) {
         val endY = HOOP_Y + 0.02f
-        // The ball flies to its spot by the hoop, even while the hoop slides.
         val endX = hoopX + s.offset
         if (t <= 1f) {
             out[0] = s.x0 + (endX - s.x0) * t
@@ -202,7 +206,6 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
             out[2] = BALL_R * (1f - 0.5f * t)
             return
         }
-        // After the hoop: through the net, or off the rim, board or floor.
         val k = t - 1f
         out[2] = BALL_R * 0.5f
         when (s.result) {
@@ -217,6 +220,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     private val tmp = FloatArray(3)
+    private val tmp2 = FloatArray(3)
 
     override fun drawBackground() {
         if (backdrop("bg_gym")) return
@@ -231,17 +235,51 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     override fun drawWorld() {
         val s = shot
         val behind = s != null && s.t > 0.82f && (s.result == Result.SWISH || s.result == Result.IN || s.result == Result.SHORT)
+        // Warm glowing fire aura behind the hoop when the shooter is on a 3+ basket hot streak!
+        if (streak >= 3) {
+            val pulse = 0.5f + 0.5f * sin(frame.time * 9f)
+            shape(Shapes.GLOW, hoopX, HOOP_Y + 0.04f, 0.26f + 0.04f * pulse, 1f, 0.5f, 0.12f, 0.42f + 0.15f * pulse)
+        }
         drawHoopBack()
         if (s != null && behind) drawBall(s)
         drawHoopFront(behind)
-        drawAvatar(PLAYER, if (phase == Phase.PLAYING) 1f else 0.85f)
+        // Expanding swish / basket celebration ring at the rim!
+        if (swishFlash > 0f) {
+            val k = 1f - swishFlash
+            val (sr, sg, sb) = if (swishGold) Triple(1f, 0.9f, 0.3f) else Triple(0.45f, 1f, 0.65f)
+            shape(Shapes.GLOW, hoopX, HOOP_Y, 0.16f + k * 0.12f, sr, sg, sb, swishFlash * 0.55f)
+            shape(Shapes.RING, hoopX, HOOP_Y, 0.065f + k * 0.14f, sr, sg, sb, swishFlash * 0.9f, p1 = 0.12f)
+        }
+        drawAvatar(PLAYER, if (phase == Phase.PLAYING) 1f else 0.85f, excited = swishFlash > 0.2f || streak >= 3)
         if (s != null && !behind) drawBall(s)
         if (s == null) drawBallInHands()
+        // Hot streak badge under the status pill!
+        if (phase == Phase.PLAYING && streak >= 3) {
+            val bx = aspect - 0.18f
+            panel(bx, 0.845f, 0.26f, 0.056f, 0.018f, 0.62f, 0.18f, 0.06f, 0.88f, rim = 0.95f)
+            label("ON FIRE! x$streak", bx, 0.845f, 0.03f, 1f, 0.92f, 0.35f)
+        }
     }
 
     private fun drawBall(s: Shot) {
-        ballAt(s, tmp)
-        shape(Shapes.DISC, tmp[0], 0.04f, tmp[2] * 0.8f, 0f, 0f, 0f, 0.15f)
+        ballAtT(s, s.t, tmp)
+        // Soft elliptical court floor shadow tracking the ball.
+        val heightFactor = (1f - tmp[1] * 0.65f).coerceIn(0.35f, 1f)
+        panel(tmp[0], 0.042f, tmp[2] * 2.2f * heightFactor, tmp[2] * 0.55f * heightFactor, tmp[2] * 0.25f, 0f, 0f, 0f, 0.22f * heightFactor)
+        // Smooth tapered arc trail (blazing orange-gold fire trail when streak >= 3!).
+        val onFire = streak >= 3
+        val steps = 8
+        for (i in steps downTo 1) {
+            val tPrev = (s.t - i * 0.035f).coerceAtLeast(0f)
+            if (tPrev <= 0f) continue
+            ballAtT(s, tPrev, tmp2)
+            val k = 1f - i / (steps + 1f)
+            val tr = if (onFire) 1f else 1f
+            val tg = if (onFire) 0.42f + 0.48f * k else 0.72f + 0.22f * k
+            val tb = if (onFire) 0.12f else 0.32f
+            shape(Shapes.GLOW, tmp2[0], tmp2[1], tmp2[2] * (1.25f + 0.6f * k), tr, tg, tb, 0.35f * k)
+        }
+        if (onFire) shape(Shapes.GLOW, tmp[0], tmp[1], tmp[2] * 2.2f, 1f, 0.58f, 0.14f, 0.55f)
         ball(tmp[0], tmp[1], tmp[2], s.t * 9f)
     }
 
@@ -260,6 +298,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         }
         val x = (b.sx[lw] + b.sx[rw]) / 2f
         val y = (b.sy[lw] + b.sy[rw]) / 2f + BALL_R * 0.6f
+        if (streak >= 3) shape(Shapes.GLOW, x, y, BALL_R * 2.2f, 1f, 0.55f, 0.15f, 0.45f)
         ball(x, y, BALL_R, 0.3f)
     }
 

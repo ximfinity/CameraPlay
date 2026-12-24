@@ -31,7 +31,11 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
         var popped = 0f
     }
 
+    private class PopDrop(var x: Float, var y: Float, var vx: Float, var vy: Float, var age: Float, val r: Float, val g: Float, val b: Float)
+
     val bubbles = ArrayList<Bubble>()
+    private val popDrops = ArrayList<PopDrop>()
+    private val fxRng = kotlin.random.Random(77)
     var popped = 0
         private set
     private var timeLeft = 0f
@@ -51,6 +55,7 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun startRound() {
         bubbles.clear()
+        popDrops.clear()
         popped = 0
         timeLeft = ROUND_SECONDS
         spawnClock = 0f
@@ -65,6 +70,13 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
         body.anchorOffsetX = 0f
         body.anchorY = 0.08f
         body.torsoOnScreen = 0.3f
+        for (d in popDrops) {
+            d.age += dt
+            d.vy -= 0.45f * dt
+            d.x += d.vx * dt
+            d.y += d.vy * dt
+        }
+        popDrops.removeAll { it.age > 0.55f }
         if (phase != Phase.PLAYING) {
             // Idle bubbles drift by on the title screen.
             if (bubbles.size < 8 && rng.nextFloat() < dt * 1.5f) spawn()
@@ -141,6 +153,18 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
         addScore(b.kind.points + bonus, b.x, b.y + 0.05f)
         if (combo >= 3) floater("Combo x$combo!", b.x, b.y + 0.12f, 0.045f, 0.6f, 1f, 0.7f)
         frame.sound.play(Sfx.POP, if (b.kind == Kind.PLAIN) 0.7f else 1f, ((b.x / aspect) * 2f - 1f).coerceIn(-1f, 1f))
+        // Sparkling iridescent droplet splash on every pop!
+        val count = if (b.kind == Kind.PLAIN) 8 else 14
+        repeat(count) { i ->
+            val ang = (i.toFloat() / count) * 6.283f + fxRng.nextFloat() * 0.4f
+            val spd = 0.16f + fxRng.nextFloat() * 0.24f
+            val (dr, dg, db) = when (b.kind) {
+                Kind.STAR -> Triple(1f, 0.92f, 0.35f)
+                Kind.RAINBOW -> Triple(0.55f + 0.45f * sin(ang), 0.55f + 0.45f * sin(ang + 2.1f), 0.55f + 0.45f * sin(ang + 4.2f))
+                Kind.PLAIN -> Triple(0.75f, 0.94f, 1f)
+            }
+            popDrops += PopDrop(b.x, b.y, kotlin.math.cos(ang) * spd, sin(ang) * spd + 0.08f, 0f, dr, dg, db)
+        }
         if (b.kind == Kind.STAR) {
             frame.sound.play(Sfx.CHIME)
             confetti(b.x, b.y, 30)
@@ -149,7 +173,7 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun drawBackground() {
         if (backdrop("bg_meadow")) {
-            panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.05f, 0.08f, 0.2f, 0.15f) // soften, so bubbles and words stand out
+            panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 0.05f, 0.08f, 0.2f, 0.12f)
             return
         }
         sceneShader.use()
@@ -159,17 +183,60 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun drawWorld() {
+        // Sunlit drifting dandelion pollen motes & colorful fluttering meadow butterflies!
+        for (i in 0 until 8) {
+            val px = ((frame.time * (0.045f + i * 0.007f) + i * 0.23f) % 1.1f) * aspect - 0.05f
+            val py = 0.22f + (i % 4) * 0.17f + sin(frame.time * 1.3f + i * 1.9f) * 0.04f
+            shape(Shapes.GLOW, px, py, 0.025f, 1f, 0.98f, 0.78f, 0.28f)
+            shape(Shapes.DISC, px, py, 0.004f, 1f, 1f, 0.9f, 0.7f)
+        }
+        for (b in 0 until 3) {
+            val bx = ((frame.time * (0.07f + b * 0.018f) + b * 0.37f) % 1.16f - 0.08f) * aspect
+            val by = 0.35f + b * 0.18f + sin(frame.time * 2.6f + b * 2.3f) * 0.055f
+            val flap = 0.35f + 0.65f * kotlin.math.abs(sin(frame.time * 11f + b * 1.7f))
+            val (br, bg, bb) = when (b) { 0 -> Triple(1f, 0.62f, 0.85f); 1 -> Triple(1f, 0.86f, 0.32f); else -> Triple(0.45f, 0.88f, 1f) }
+            shape(Shapes.DISC, bx - 0.010f * flap, by + 0.005f, 0.011f * flap, br, bg, bb, 0.88f)
+            shape(Shapes.DISC, bx + 0.010f * flap, by + 0.005f, 0.011f * flap, br, bg, bb, 0.88f)
+            capsule(bx, by - 0.006f, bx, by + 0.008f, 0.0028f, 0.22f, 0.18f, 0.24f, 0.9f)
+        }
+
         drawAvatar(KID, if (phase == Phase.PLAYING) 1f else 0.85f)
+
+        // Soft glowing reach halos around the player's hands during active play!
+        if (phase == Phase.PLAYING && frame.input.hasBody) {
+            val body = frame.input.body
+            for (w in listOf(Joint.LEFT_WRIST, Joint.RIGHT_WRIST)) {
+                val i = w.ordinal
+                if (body.visible[i]) {
+                    shape(Shapes.GLOW, body.sx[i], body.sy[i], 0.07f, 0.55f, 0.92f, 1f, 0.32f)
+                    shape(Shapes.RING, body.sx[i], body.sy[i], 0.036f, 0.85f, 0.98f, 1f, 0.45f, p1 = 0.12f)
+                }
+            }
+        }
+
         for (b in bubbles) {
             val pop = b.popped / 0.35f
             val size = b.r * (1f + pop * 0.6f)
             val tint = when (b.kind) {
-                Kind.PLAIN -> floatArrayOf(0.75f, 0.9f, 1f)
+                Kind.PLAIN -> floatArrayOf(0.75f, 0.92f, 1f)
                 Kind.RAINBOW -> floatArrayOf(1f, 0.75f, 1f)
                 Kind.STAR -> floatArrayOf(1f, 0.9f, 0.4f)
             }
+            if (pop == 0f && b.kind != Kind.PLAIN) {
+                shape(Shapes.GLOW, b.x, b.y, b.r * 1.9f, tint[0], tint[1], tint[2], if (b.kind == Kind.STAR) 0.45f else 0.25f)
+            }
+            if (pop > 0f) {
+                shape(Shapes.RING, b.x, b.y, size * 1.15f, tint[0], tint[1], tint[2], (1f - pop) * 0.7f, p1 = 0.1f)
+            }
             shape(Shapes.BUBBLE, b.x, b.y, size, tint[0], tint[1], tint[2], 1f, p1 = pop, p2 = if (b.kind == Kind.RAINBOW) 1f else 0f, angle = b.wobble + frame.time * 0.3f)
-            if (b.kind == Kind.STAR && pop == 0f) shape(Shapes.STAR, b.x, b.y, b.r * 0.55f, 1f, 0.85f, 0.2f, 1f, angle = frame.time)
+            if (b.kind == Kind.STAR && pop == 0f) shape(Shapes.STAR, b.x, b.y, b.r * 0.55f, 1f, 0.88f, 0.25f, 1f, angle = frame.time)
+        }
+
+        // Sparkling bubble-pop water droplets!
+        for (d in popDrops) {
+            val a = (1f - d.age / 0.55f).coerceIn(0f, 1f)
+            shape(Shapes.GLOW, d.x, d.y, 0.018f * a, d.r, d.g, d.b, a * 0.45f)
+            shape(Shapes.DISC, d.x, d.y, 0.007f * a, 1f, 1f, 1f, a * 0.9f)
         }
     }
 

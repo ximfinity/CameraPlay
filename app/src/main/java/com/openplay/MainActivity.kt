@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.openplay.audio.AudioBeatDetector
 import com.openplay.audio.SoundEngine
 import com.openplay.databinding.ActivityMainBinding
 import com.openplay.engine.Difficulty
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var camera: CameraController
     private lateinit var cast: CastController
     private val sound = SoundEngine()
+    private val beatDetector = AudioBeatDetector()
     private val settings = GameSettings()
     private val touches = TouchInput()
     private val poses = PosePipeline()
@@ -61,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var cameraRunning = false
     private var customPlayer: MediaPlayer? = null
     private var wantCustomMusic = false
+    private var askedAudioPermission = false
     private var activityResumed = false
 
     private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -68,6 +71,10 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.permission_camera_denied))
             showHint(getString(R.string.no_camera_hint), 8000)
         }
+    }
+
+    private val audioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) syncBeatListener()
     }
 
     private val pickSongLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -95,13 +102,14 @@ class MainActivity : AppCompatActivity() {
         configureWindow()
 
         prefs = Prefs(this)
-        val engine = GameEngine(sound, poses, touches, settings, prefs, poses)
+        val engine = GameEngine(sound, poses, touches, settings, prefs, poses, audioBeat = beatDetector)
         prefs.load(settings, engine.games.map { it.id })
         settings.onGameChanged = { id -> prefs.saveGame(settings, id) }
         settings.onDancePlayback = { playing, customMode ->
             runOnUiThread {
                 wantCustomMusic = playing && customMode
                 syncCustomMusic()
+                syncBeatListener()
             }
         }
         settings.onCameraModeChanged = { highRes -> poses.highRes = highRes }
@@ -184,17 +192,20 @@ class MainActivity : AppCompatActivity() {
         presentation?.onResume() ?: binding.glView.onResume()
         sound.start()
         syncCustomMusic()
+        syncBeatListener()
     }
 
     override fun onPause() {
         activityResumed = false
         syncCustomMusic()
+        syncBeatListener()
         presentation?.onPause() ?: binding.glView.onPause()
         sound.stop()
         super.onPause()
     }
 
     override fun onDestroy() {
+        beatDetector.stop()
         releaseCustomMusic()
         poses.close()
         camera.shutdown()
@@ -420,6 +431,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Starts/stops live microphone beat & tempo tracking while Dance Party My Music mode plays. */
+    private fun syncBeatListener() {
+        val shouldListen = wantCustomMusic && activityResumed && !renderer.engine.paused
+        if (!shouldListen) {
+            beatDetector.stop()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            beatDetector.start()
+        } else if (!askedAudioPermission) {
+            askedAudioPermission = true
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
     private fun togglePanel() {
         val panel = binding.controlPanel
         val show = panel.visibility != View.VISIBLE
@@ -427,6 +453,7 @@ class MainActivity : AppCompatActivity() {
         binding.menuButton.visibility = if (show) View.GONE else View.VISIBLE
         renderer.engine.paused = show
         syncCustomMusic()
+        syncBeatListener()
         if (show) {
             // Open on the settings of the game being played (or picked last).
             selectPanelGame(renderer.engine.game.id)

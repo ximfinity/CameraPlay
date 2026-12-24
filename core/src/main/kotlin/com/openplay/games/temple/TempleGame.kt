@@ -440,7 +440,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         // Pieces wait on stone shelves around the room, in a jumbled order.
         val spots = listOf(
             aspect * 0.18f to 0.55f, aspect * 0.82f to 0.62f, aspect * 0.3f to 0.78f,
-            aspect * 0.72f to 0.32f, aspect * 0.86f to 0.86f,
+            aspect * 0.72f to 0.32f, aspect * 0.86f to 0.78f,
         ).shuffled(rng)
         for (i in 0 until 5) pieces += Piece(i, spots[i].first, spots[i].second)
     }
@@ -584,10 +584,20 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     private fun drawRiver() {
-        // Crocodiles lurking (just their eyes and snouts).
+        // Gentle golden jungle fireflies drifting across the sunlit canopy.
+        for (i in 0 until 7) {
+            val fx = aspect * (0.08f + i * 0.14f) + sin(frame.time * (0.7f + i * 0.13f) + i * 2.1f) * 0.05f
+            val fy = 0.48f + (i % 3) * 0.13f + kotlin.math.cos(frame.time * 1.1f + i) * 0.03f
+            val pulse = 0.45f + 0.55f * sin(frame.time * 3.5f + i * 1.9f)
+            shape(Shapes.GLOW, fx, fy, 0.038f, 1f, 0.94f, 0.52f, 0.32f * pulse)
+            shape(Shapes.DISC, fx, fy, 0.0055f, 1f, 0.98f, 0.72f, 0.85f * pulse)
+        }
+        // Crocodiles lurking (with gentle water ripple rings around them).
         for (k in 0 until 3) {
             val x = aspect * (0.3f + k * 0.2f) + sin(frame.time * 0.3f + k) * 0.04f
             val y = 0.08f + k * 0.07f + sin(frame.time * 1.5f + k * 2f) * 0.006f
+            val rip = (frame.time * 0.7f + k * 0.37f) % 1f
+            panel(x, y - 0.006f, 0.10f + rip * 0.08f, 0.018f + rip * 0.012f, 0.012f, 0.75f, 0.95f, 1f, (1f - rip) * 0.24f)
             if (image("croc", x, y + 0.01f, 0.07f + k * 0.008f)) continue
             capsule(x - 0.05f, y, x + 0.05f, y - 0.004f, 0.016f, 0.25f, 0.45f, 0.2f)
             shape(Shapes.DISC, x - 0.03f, y + 0.014f, 0.012f, 0.3f, 0.5f, 0.22f)
@@ -597,6 +607,14 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         }
         val rx = raftX()
         val bob = sin(frame.time * 2f) * 0.005f
+        // Shimmering white foam wakes & soft water reflection beneath the raft.
+        panel(rx, RAFT_Y + bob - 0.055f, 0.38f, 0.042f, 0.021f, 0.04f, 0.16f, 0.22f, 0.32f)
+        for (w in 0..2) {
+            val phaseW = (frame.time * 1.1f + w * 0.33f) % 1f
+            val wx = rx - 0.14f - phaseW * 0.18f
+            val wy = RAFT_Y - 0.04f + (w - 1) * 0.016f
+            capsule(wx - 0.035f, wy, wx + 0.035f, wy, 0.004f, 0.82f, 0.96f, 1f, (1f - phaseW) * 0.45f)
+        }
         val raftArt = imageAspect("raft")
         if (raftArt > 0f) image("raft", rx, RAFT_Y + bob - 0.02f, 0.36f / raftArt)
         else {
@@ -605,18 +623,24 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             capsule(rx + 0.12f, RAFT_Y + bob - 0.05f, rx + 0.12f, RAFT_Y + bob + 0.01f, 0.008f, 0.4f, 0.25f, 0.12f)
         }
         drawAvatar(EXPLORER)
-        // The paddle dips on the side of the last stroke.
+        // The paddle dips on the side of the last stroke with shimmering splash ripples.
         val px = rx + paddleSide * 0.11f
         val dip = paddleFlash
+        if (dip > 0.05f) {
+            panel(px + paddleSide * 0.055f, RAFT_Y - 0.06f, 0.06f + (1f - dip) * 0.11f, 0.022f, 0.011f, 0.85f, 0.97f, 1f, dip * 0.55f)
+        }
         capsule(px, RAFT_Y + 0.22f - dip * 0.06f, px + paddleSide * 0.05f, RAFT_Y - 0.04f - dip * 0.04f, 0.008f, 0.6f, 0.42f, 0.22f)
         shape(Shapes.ROUND_RECT, px + paddleSide * 0.055f, RAFT_Y - 0.06f - dip * 0.04f, 0.022f, 0.55f, 0.38f, 0.2f, p1 = 1.6f, p2 = 0.5f)
-        for (d in drops) shape(Shapes.DISC, d.x, d.y, 0.007f, 0.7f, 0.9f, 1f, 1f - d.age / 0.8f)
-        // Far bank flag.
+        for (d in drops) {
+            val da = (1f - d.age / 0.8f).coerceIn(0f, 1f)
+            shape(Shapes.GLOW, d.x, d.y, 0.018f, 0.7f, 0.95f, 1f, da * 0.35f)
+            shape(Shapes.DISC, d.x, d.y, 0.007f, 0.8f, 0.96f, 1f, da)
+        }
         drawProgress(raft, "River")
     }
 
     private fun drawClimb() {
-        // Handholds: alternating sides, the next one glowing.
+        // Handholds: alternating sides, the next one glowing with an inviting golden emerald aura.
         val baseY = 0.62f
         for (i in 0 until tune.holds) {
             val side = if (i % 2 == 0) -1 else 1
@@ -625,12 +649,18 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             val x = aspect / 2f + side * 0.2f
             val next = i == climbed
             val done = i < climbed
-            if (next) shape(Shapes.GLOW, x, y, 0.09f, 1f, 0.85f, 0.3f, 0.6f + 0.3f * sin(frame.time * 6f))
+            if (next) {
+                val pulse = 0.5f + 0.5f * sin(frame.time * 6f)
+                shape(Shapes.GLOW, x, y, 0.12f, 1f, 0.88f, 0.32f, 0.45f + 0.35f * pulse)
+                shape(Shapes.RING, x, y, 0.068f + 0.012f * pulse, 1f, 0.92f, 0.45f, 0.65f, p1 = 0.12f)
+            }
             if (!image("handhold", x, y, 0.14f, r = if (done) 0.7f else 1f, g = if (done) 0.7f else 1f, b = if (done) 0.7f else 1f))
             panel(x, y, 0.1f, 0.055f, 0.02f, if (done) 0.45f else 0.62f, if (done) 0.42f else 0.55f, if (done) 0.38f else 0.42f, 1f, rim = 1f)
             if (next) {
-                shape(Shapes.HAND, x, y + 0.075f + 0.01f * sin(frame.time * 5f), 0.03f, 1f, 0.9f, 0.5f, 1f, p1 = if (side > 0) 1f else 0f)
-                label(if (side < 0) "Left hand up!" else "Right hand up!", x, y - 0.06f, 0.035f, 1f, 0.9f, 0.4f)
+                shape(Shapes.HAND, x, y + 0.08f + 0.012f * sin(frame.time * 5f), 0.032f, 1f, 0.92f, 0.5f, 1f, p1 = if (side > 0) 1f else 0f)
+                val tip = if (side < 0) "Left hand up!" else "Right hand up!"
+                panel(x, y - 0.064f, 0.25f, 0.048f, 0.016f, 0.06f, 0.08f, 0.12f, 0.78f, rim = 0.65f)
+                label(tip, x, y - 0.064f, 0.032f, 1f, 0.92f, 0.4f)
             }
         }
         drawAvatar(EXPLORER)
@@ -638,6 +668,14 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     private fun drawRun() {
+        // Subtle corridor speed lines along the far edges for rush sensation.
+        for (i in 0 until 4) {
+            val side = if (i % 2 == 0) -1f else 1f
+            val tLine = (frame.time * 2.2f + i * 0.27f) % 1f
+            val x0 = aspect * 0.5f + side * (0.48f + tLine * 0.36f)
+            val y0 = 0.25f + (i / 2) * 0.38f + (tLine - 0.5f) * 0.15f
+            capsule(x0, y0, x0 + side * 0.09f, y0 + (y0 - 0.55f) * 0.15f, 0.003f, 1f, 0.82f, 0.42f, (1f - tLine) * 0.35f)
+        }
         // Obstacles from far to near, on the corridor floor (matches temple.frag's perspective).
         for (o in obstacles.sortedByDescending { it.d }) {
             val s = runScale(o.d.coerceAtLeast(0f))
@@ -648,32 +686,35 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
                 ObstacleKind.ROCK -> {
                     val x = cx + o.lane * LANE_W * s
                     val r = 0.11f * s
-                    shape(Shapes.DISC, x + r * 0.2f, floorY + r * 0.15f, r * 1.05f, 0.18f, 0.14f, 0.1f, 0.35f * a)
+                    // Soft flattened elliptical ground shadow under the rolling boulder.
+                    panel(x, floorY + r * 0.08f, r * 2.15f, r * 0.55f, r * 0.27f, 0.05f, 0.03f, 0.02f, 0.42f * a)
                     if (image("rock", x, floorY + r, r * 2.1f, a, angle = o.d * 25f)) continue
-                    shape(Shapes.DISC, x + r * 0.2f, floorY + r * 0.15f, r * 1.05f, 0.18f, 0.14f, 0.1f, 0.35f * a)
                     shape(Shapes.DISC, x, floorY + r, r, 0.55f, 0.5f, 0.45f, a)
                     shape(Shapes.DISC, x - r * 0.3f, floorY + r * 1.35f, r * 0.35f, 0.7f, 0.66f, 0.6f, a)
                 }
                 ObstacleKind.LOG -> {
                     val y = floorY + 0.34f * s
+                    // Soft shadow bar cast on the corridor floor below the hanging log.
+                    panel(cx, floorY + 0.02f * s, 1.05f * s, 0.045f * s, 0.02f * s, 0.04f, 0.03f, 0.02f, 0.32f * a)
                     val logAspect = imageAspect("log")
                     if (logAspect > 0f) {
                         image("log", cx, y, 1.2f * s / logAspect, a)
-                        if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.8f, 0.3f, a)
+                        if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.85f, 0.3f, a)
                         continue
                     }
                     capsule(cx - 0.55f * s, y, cx + 0.55f * s, y, 0.045f * s, 0.5f, 0.32f, 0.16f, a)
                     capsule(cx - 0.55f * s, y + 0.015f * s, cx + 0.55f * s, y + 0.015f * s, 0.015f * s, 0.65f, 0.45f, 0.25f, a)
-                    if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.8f, 0.3f, a)
+                    if (o.d > 0.2f) label("DUCK!", cx, y + 0.08f * s + 0.03f, 0.05f, 1f, 0.85f, 0.3f, a)
                 }
             }
         }
         drawAvatar(EXPLORER, if (bonkFlash > 0f) 0.6f + 0.4f * sin(frame.time * 30f) else 1f)
-        // Lane markers under the player.
+        // Glowing lane indicator pads under the player.
         for (l in -1..1) {
             val x = aspect / 2f + l * LANE_W
             val on = laneOf(lean) == l
-            shape(Shapes.RING, x, 0.04f, 0.03f, 1f, 1f, 1f, if (on) 0.8f else 0.25f, p1 = 0.2f)
+            if (on) shape(Shapes.GLOW, x, 0.04f, 0.075f, 1f, 0.84f, 0.32f, 0.45f)
+            panel(x, 0.04f, 0.095f, 0.026f, 0.013f, if (on) 1f else 0.7f, if (on) 0.84f else 0.7f, if (on) 0.3f else 0.75f, if (on) 0.88f else 0.25f, rim = if (on) 1f else 0.3f)
         }
         drawProgress(dodged / tune.obstacles.toFloat(), "Dodged $dodged")
     }
@@ -683,23 +724,45 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
 
     private fun drawIdol() {
         drawPedestal()
+        // Golden temple dust motes shimmering in the sunbeam!
+        for (i in 0 until 8) {
+            val mx = aspect * (0.18f + i * 0.09f) + sin(frame.time * 0.8f + i * 1.7f) * 0.04f
+            val my = 0.22f + ((frame.time * (0.045f + i * 0.005f) + i * 0.17f) % 0.68f)
+            val a = 0.35f + 0.45f * sin(frame.time * 3.2f + i * 2.1f)
+            shape(Shapes.GLOW, mx, my, 0.026f, 1f, 0.9f, 0.45f, a * 0.4f)
+            shape(Shapes.DISC, mx, my, 0.0045f, 1f, 0.95f, 0.7f, a)
+        }
+        // Magical golden rune glow around the pedestal growing brighter with every piece snapped in!
+        if (nextPiece > 0) {
+            val prog = nextPiece / 5f
+            shape(Shapes.GLOW, aspect * 0.52f, 0.38f, 0.22f + prog * 0.18f, 1f, 0.82f, 0.25f, 0.18f + prog * 0.25f)
+        }
         // The ghost of the next piece shows where it goes.
         if (nextPiece < 5) {
             val (sx, sy) = slotOf(nextPiece)
+            shape(Shapes.GLOW, sx, sy, 0.11f, 1f, 0.9f, 0.45f, 0.25f + 0.15f * sin(frame.time * 4f))
             drawPiece(nextPiece, sx, sy, 0.25f + 0.15f * sin(frame.time * 4f), ghost = true)
         }
         for (p in pieces) if (p.placed) drawPiece(p.index, p.x, p.y, 1f)
         for (p in pieces) if (!p.placed && p !== held) {
-            if (p.grab > 0f) shape(Shapes.GLOW, p.x, p.y, 0.1f, 1f, 0.85f, 0.3f, 0.5f * p.grab)
-            panel(p.homeX, p.homeY - 0.06f, 0.16f, 0.02f, 0.008f, 0.4f, 0.36f, 0.3f, 0.9f) // its shelf
+            if (p.grab > 0f) shape(Shapes.GLOW, p.x, p.y, 0.11f, 1f, 0.85f, 0.3f, 0.55f * p.grab)
+            panel(p.homeX, p.homeY - 0.06f, 0.16f, 0.022f, 0.008f, 0.36f, 0.31f, 0.25f, 0.92f, rim = 0.7f) // its shelf
             drawPiece(p.index, p.x, p.y, 1f)
         }
         drawAvatar(EXPLORER)
-        held?.let { drawPiece(it.index, it.x, it.y, 1f) }
-        if (nextPiece < 5) label("Next: the ${PIECE_NAMES[nextPiece]}", aspect * 0.52f, 0.12f, 0.045f, 1f, 0.9f, 0.5f)
+        held?.let {
+            shape(Shapes.GLOW, it.x, it.y, 0.13f, 1f, 0.9f, 0.35f, 0.5f)
+            drawPiece(it.index, it.x, it.y, 1f)
+        }
+        if (nextPiece < 5) {
+            val tip = "Next: the ${PIECE_NAMES[nextPiece]}"
+            val tw = (labelWidth(tip, 0.04f) + 0.1f).coerceIn(0.36f, 0.65f)
+            panel(aspect * 0.52f, 0.115f, tw, 0.068f, 0.02f, 0.06f, 0.06f, 0.12f, 0.8f, rim = 0.75f)
+            label(tip, aspect * 0.52f, 0.115f, 0.04f, 1f, 0.92f, 0.48f)
+        }
         if (idolGlow > 0f) {
             val (x, y) = slotOf(4)
-            shape(Shapes.GLOW, x, y, 0.3f * idolGlow, 1f, 0.85f, 0.3f, 0.6f)
+            shape(Shapes.GLOW, x, y, 0.32f * idolGlow, 1f, 0.85f, 0.3f, 0.65f)
         }
         drawProgress(nextPiece / 5f, "Statue")
     }
@@ -756,14 +819,16 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         }
     }
 
-    /** A bar along the top showing how far through this challenge the player is. */
+    /** A glass-framed bar along the top showing how far through this challenge the player is. */
     private fun drawProgress(k: Float, name: String) {
-        val x0 = aspect / 2f - 0.3f
-        val x1 = aspect / 2f + 0.3f
-        val y = 0.95f
-        capsule(x0, y, x1, y, 0.012f, 0.1f, 0.08f, 0.06f, 0.7f)
-        if (k > 0f) capsule(x0, y, x0 + (x1 - x0) * k.coerceIn(0f, 1f), y, 0.009f, 1f, 0.8f, 0.3f)
-        label(name, aspect / 2f, y - 0.045f, 0.035f, 1f, 0.95f, 0.8f, 0.9f)
+        val cx = aspect / 2f
+        val x0 = cx - 0.27f
+        val x1 = cx + 0.27f
+        panel(cx, 0.928f, 0.62f, 0.092f, 0.024f, 0.06f, 0.08f, 0.14f, 0.80f, rim = 0.78f)
+        val y = 0.946f
+        capsule(x0, y, x1, y, 0.011f, 0.16f, 0.14f, 0.12f, 0.85f)
+        if (k > 0f) capsule(x0, y, x0 + (x1 - x0) * k.coerceIn(0f, 1f), y, 0.0085f, 1f, 0.84f, 0.3f)
+        label(name, cx, 0.904f, 0.032f, 1f, 0.95f, 0.82f, 0.95f)
     }
 
     private fun drawGem(x: Float, y: Float, s: Float, i: Int, on: Boolean) {
@@ -776,12 +841,25 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun drawHud() {
-        label("Score $score", 0.2f, 0.93f, 0.06f)
-        for (i in 0 until 4) drawGem(aspect - 0.34f + i * 0.06f, 0.93f, 0.018f, i, gemWon[i])
-        if (stageState == StageState.ACTIVE && stage != Stage.RUN) {
+        val scoreStr = "Score $score"
+        val sw = (labelWidth(scoreStr, 0.048f) + 0.08f).coerceIn(0.28f, 0.44f)
+        val sx = 0.03f + sw * 0.5f
+        panel(sx, 0.935f, sw, 0.072f, 0.022f, 0.06f, 0.09f, 0.16f, 0.82f, rim = 0.78f)
+        label(scoreStr, sx, 0.935f, 0.048f, 1f, 0.96f, 0.6f)
+
+        // Gem + countdown timer pill on the top right (compact height clears the upper idol shelf).
+        val hasClock = stageState == StageState.ACTIVE && stage != Stage.RUN
+        val gw = 0.31f
+        val gh = if (hasClock) 0.094f else 0.070f
+        val gx = aspect - 0.03f - gw * 0.5f
+        val gy = 0.982f - gh * 0.5f
+        panel(gx, gy, gw, gh, 0.022f, 0.06f, 0.09f, 0.16f, 0.82f, rim = 0.78f)
+        val gemY = if (hasClock) gy + 0.017f else gy
+        for (i in 0 until 4) drawGem(gx - 0.09f + i * 0.06f, gemY, 0.0155f, i, gemWon[i])
+        if (hasClock) {
             val s = timeLeft.toInt()
             val warn = timeLeft < 10f
-            label("%d:%02d".format(s / 60, s % 60), aspect - 0.25f, 0.86f, 0.05f, 1f, if (warn) 0.5f else 1f, if (warn) 0.4f else 1f)
+            label("%d:%02d".format(s / 60, s % 60), gx, gy - 0.024f, 0.034f, 1f, if (warn) 0.48f else 0.96f, if (warn) 0.38f else 1f)
         }
     }
 

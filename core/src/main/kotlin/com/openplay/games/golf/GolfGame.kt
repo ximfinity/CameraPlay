@@ -322,59 +322,119 @@ class GolfGame(settings: GameSettings, scores: ScoreStore) :
 
     override fun drawWorld() {
         val h = hole
-        // The green: a wooden border around the putting surface.
         val w = cx1 - cx0
         val hgt = cy1 - cy0
-        panel((cx0 + cx1) / 2f, (cy0 + cy1) / 2f, w + 0.04f, hgt + 0.04f, 0.02f, 0.55f, 0.35f, 0.18f)
-        panel((cx0 + cx1) / 2f, (cy0 + cy1) / 2f, w, hgt, 0.012f, 0.3f, 0.78f, 0.32f)
-        for (i in 0 until 8) panel(sx((i + 0.5f) / 8f), (cy0 + cy1) / 2f, w / 8f, hgt, 0f, 1f, 1f, 1f, if (i % 2 == 0) 0.04f else 0f)
+        val midX = (cx0 + cx1) / 2f
+        val midY = (cy0 + cy1) / 2f
+
+        // Soft drop shadow beneath the entire timber putting green.
+        panel(midX + 0.012f, midY - 0.014f, w + 0.06f, hgt + 0.06f, 0.03f, 0.04f, 0.05f, 0.08f, 0.42f)
+        // Rich 3D-beveled timber border rails + brass corner bolts!
+        panel(midX, midY, w + 0.052f, hgt + 0.052f, 0.026f, 0.44f, 0.26f, 0.12f, 1f, rim = 0.85f)
+        panel(midX, midY, w + 0.036f, hgt + 0.036f, 0.02f, 0.60f, 0.38f, 0.19f, 1f, rim = 0.5f)
+        for (bxC in listOf(cx0 - 0.016f, cx1 + 0.016f)) {
+            for (byC in listOf(cy0 - 0.016f, cy1 + 0.016f)) {
+                shape(Shapes.DISC, bxC, byC, 0.0065f, 0.96f, 0.84f, 0.38f, 0.95f)
+            }
+        }
+        // Lush emerald mowed putting turf with subtle checkerboard mow pattern & inner rail shadow!
+        panel(midX, midY, w, hgt, 0.012f, 0.22f, 0.66f, 0.25f)
+        val cols = 8; val rows = 6
+        val cw = w / cols; val ch = hgt / rows
+        for (ix in 0 until cols) {
+            for (iy in 0 until rows) {
+                if ((ix + iy) % 2 == 0) {
+                    panel(cx0 + (ix + 0.5f) * cw, cy0 + (iy + 0.5f) * ch, cw, ch, 0f, 0.38f, 0.88f, 0.36f, 0.15f)
+                }
+            }
+        }
+        // Inner timber rail rim shadow along the top/left edges of the green.
+        panel(midX, cy1 - 0.008f, w, 0.016f, 0f, 0.05f, 0.18f, 0.06f, 0.26f)
+        panel(cx0 + 0.008f, midY, 0.016f, hgt, 0f, 0.05f, 0.18f, 0.06f, 0.22f)
+
+        // Obstacle walls with soft 3D ground drop shadows and gleaming trim!
         for (wall in h.walls) {
             val s = wallShift(wall)
             val x0 = sx(wall.x0 + s); val x1 = sx(wall.x1 + s)
             val y0 = sy(wall.y0); val y1 = sy(wall.y1)
-            panel((x0 + x1) / 2f, (y0 + y1) / 2f, x1 - x0, y1 - y0, 0.008f, 0.62f, 0.4f, 0.22f, rim = 1f)
-            if (wall.movesX != 0f) panel((x0 + x1) / 2f, (y0 + y1) / 2f, (x1 - x0) * 0.6f, (y1 - y0) * 0.35f, 0.004f, 1f, 0.85f, 0.3f)
+            val wx = (x0 + x1) / 2f; val wy = (y0 + y1) / 2f
+            val ww = x1 - x0; val wh = y1 - y0
+            panel(wx + 0.009f, wy - 0.010f, ww + 0.006f, wh + 0.006f, 0.009f, 0.04f, 0.12f, 0.05f, 0.36f)
+            panel(wx, wy, ww, wh, 0.008f, 0.58f, 0.36f, 0.18f, 1f, rim = 1f)
+            if (wall.movesX != 0f) {
+                val pulse = 0.65f + 0.35f * sin(frame.time * 5f)
+                panel(wx, wy, ww * 0.65f, wh * 0.42f, 0.005f, 1f, 0.84f * pulse, 0.28f, 0.95f)
+            }
         }
-        // Tee mat and the cup with its flag.
-        panel(sx(h.teeX), sy(h.teeY), 0.05f, 0.035f, 0.006f, 0.2f, 0.5f, 0.25f, 0.8f)
+
+        // Textured tee mat with crisp white tee markers.
+        val tx = sx(h.teeX); val ty = sy(h.teeY)
+        panel(tx, ty, 0.062f, 0.042f, 0.008f, 0.16f, 0.44f, 0.20f, 0.92f, rim = 0.65f)
+        shape(Shapes.DISC, tx, ty + 0.014f, 0.0045f, 1f, 1f, 1f, 0.9f)
+        shape(Shapes.DISC, tx, ty - 0.014f, 0.0045f, 1f, 1f, 1f, 0.9f)
+
+        // Cup with sunlit rim lip, deep hole interior, subtle golden aura, and fluttering flag!
         val cx = sx(h.cupX); val cy = sy(h.cupY)
-        shape(Shapes.DISC, cx, cy, cupRadius * 1.15f, 0.2f, 0.55f, 0.22f)
-        shape(Shapes.DISC, cx, cy, cupRadius, 0.05f, 0.05f, 0.05f)
+        shape(Shapes.GLOW, cx, cy, cupRadius * 2.4f, 0.95f, 1f, 0.55f, 0.22f + 0.12f * sin(frame.time * 3f))
+        shape(Shapes.DISC, cx, cy, cupRadius * 1.18f, 0.16f, 0.46f, 0.18f)
+        shape(Shapes.RING, cx, cy, cupRadius * 1.04f, 0.85f, 0.92f, 0.85f, 0.7f, p1 = 0.14f)
+        shape(Shapes.DISC, cx, cy, cupRadius * 0.94f, 0.04f, 0.05f, 0.06f)
         if (state != State.SUNK && !image("golf_flag", cx, cy + 0.085f, 0.17f, angle = sin(frame.time * 1.7f) * 0.03f)) {
-            capsule(cx, cy, cx, cy + 0.16f, 0.004f, 0.9f, 0.9f, 0.9f)
+            capsule(cx, cy, cx, cy + 0.16f, 0.004f, 0.95f, 0.95f, 0.98f)
             val flap = sin(frame.time * 4f) * 0.005f
             capsule(cx, cy + 0.15f, cx + 0.06f, cy + 0.135f + flap, 0.015f, 1f, 0.25f, 0.25f)
         }
-        // Aim arrow and power while aiming.
+
+        // Dotted aiming trajectory line + smooth power bar while aiming!
         val bx = sx(ballX); val by = sy(ballY)
         if (state == State.AIMING) {
-            val len = 0.08f + 0.2f * backswing
-            val ex = bx + cos(aim) * len
-            val ey = by + sin(aim) * len
-            capsule(bx, by, ex, ey, 0.006f, 1f, 1f, 1f, 0.85f)
-            shape(Shapes.DISC, ex, ey, 0.012f, 1f, if (backswing > 0.8f) 0.4f else 1f, 0.4f)
-            if (backswing > 0f) {
-                val c = backswing
-                capsule(bx - 0.05f, by - 0.05f, bx - 0.05f + 0.1f * c, by - 0.05f, 0.008f, 0.4f + c * 0.6f, 1f - c * 0.6f, 0.3f)
+            val len = 0.10f + 0.24f * backswing
+            val cr = (0.35f + backswing * 0.65f).coerceIn(0f, 1f)
+            val cg = (1f - backswing * 0.55f).coerceIn(0.35f, 1f)
+            val cb = 0.35f
+            val dots = 7
+            for (d in 1..dots) {
+                val f = d / dots.toFloat()
+                val px = bx + cos(aim) * len * f
+                val py = by + sin(aim) * len * f
+                val pulse = 0.7f + 0.3f * sin(frame.time * 8f - d * 0.9f)
+                shape(Shapes.GLOW, px, py, 0.015f, cr, cg, cb, 0.4f * pulse)
+                shape(Shapes.DISC, px, py, 0.0055f + 0.003f * (1f - f), 1f, 1f, 0.95f, 0.92f)
+            }
+            if (backswing > 0.01f) {
+                val barW = 0.14f
+                panel(bx, by - 0.052f, barW + 0.014f, 0.022f, 0.01f, 0.05f, 0.08f, 0.12f, 0.82f, rim = 0.6f)
+                capsule(bx - barW * 0.5f, by - 0.052f, bx - barW * 0.5f + barW * backswing, by - 0.052f, 0.0065f, cr, cg, cb, 0.98f)
             }
         }
-        if (state != State.SUNK) {
-            shape(Shapes.DISC, bx + 0.004f, by - 0.004f, BALL_R, 0f, 0f, 0f, 0.25f)
-            shape(Shapes.DISC, bx, by, BALL_R, 1f, 1f, 1f)
+        // Subtle trail behind rolling ball.
+        if (state == State.ROLLING) {
+            val lx = sx(lastPos[0]); val ly = sy(lastPos[1])
+            capsule(lx, ly, bx, by, BALL_R * 0.65f, 1f, 1f, 1f, 0.38f, Shapes.GLOW_CAPSULE)
         }
-        drawAvatar(GOLFER, if (phase == Phase.PLAYING) 1f else 0.85f)
+        if (state != State.SUNK) {
+            shape(Shapes.DISC, bx + 0.004f, by - 0.0045f, BALL_R * 1.05f, 0.02f, 0.08f, 0.03f, 0.34f)
+            shape(Shapes.DISC, bx, by, BALL_R, 0.98f, 0.98f, 1f)
+            shape(Shapes.DISC, bx - BALL_R * 0.28f, by + BALL_R * 0.28f, BALL_R * 0.35f, 1f, 1f, 1f, 0.85f)
+        }
+        drawAvatar(GOLFER, if (phase == Phase.PLAYING) 1f else 0.85f, excited = state == State.SUNK)
         drawPutter()
-        // Scorecard under the status line.
+
+        // Sleek glass Scorecard pill cleanly tucked below the top-left Score pill!
         if (phase == Phase.PLAYING) {
-            labelLeft("Putts: $strokes", 0.04f, 0.86f, 0.045f, 1f, 1f, 1f)
             val par = HOLES.take(holeIndex).sumOf { it.par }
             val done = totalStrokes - strokes
             val toPar = done - par
-            if (holeIndex > 0) labelLeft("Card: ${if (toPar == 0) "even" else if (toPar > 0) "+$toPar" else "$toPar"}", 0.04f, 0.8f, 0.04f, 1f, 1f, 0.85f)
+            val cardLine = if (holeIndex > 0) "Putts: $strokes  ·  Card: ${if (toPar == 0) "E" else if (toPar > 0) "+$toPar" else "$toPar"}" else "Putts: $strokes"
+            val cwPill = (labelWidth(cardLine, 0.032f) + 0.07f).coerceIn(0.24f, 0.44f)
+            val cxPill = 0.03f + cwPill * 0.5f
+            val cyPill = if (best > 0) 0.825f else 0.855f
+            panel(cxPill, cyPill, cwPill, 0.056f, 0.018f, 0.06f, 0.12f, 0.14f, 0.82f, rim = 0.72f)
+            label(cardLine, cxPill, cyPill, 0.032f, 0.92f, 1f, 0.85f)
         }
     }
 
-    /** A putter in the player's hands, swinging with them. */
+    /** A gleaming metallic putter in the player's hands, swinging with them. */
     private fun drawPutter() {
         val input = frame.input
         if (!input.hasBody) return
@@ -387,14 +447,16 @@ class GolfGame(settings: GameSettings, scores: ScoreStore) :
         val ls = Joint.LEFT_SHOULDER.ordinal; val rs = Joint.RIGHT_SHOULDER.ordinal
         val sx0 = (b.sx[ls] + b.sx[rs]) / 2f
         val sy0 = (b.sy[ls] + b.sy[rs]) / 2f
-        // The shaft carries on the line from the shoulders through the hands.
         val dx = hx - sx0
         val dy = hy - sy0
         val l = sqrt(dx * dx + dy * dy).coerceAtLeast(1e-4f)
         val ex = hx + dx / l * t * 1.1f
         val ey = hy + dy / l * t * 1.1f
-        capsule(hx, hy, ex, ey, t * 0.025f, 0.75f, 0.75f, 0.8f)
-        capsule(ex - t * 0.12f, ey, ex + t * 0.05f, ey, t * 0.045f, 0.3f, 0.3f, 0.35f)
+        // Grip + chrome shaft + dark mallet putter head with gold sightline.
+        capsule(hx, hy, ex, ey, t * 0.024f, 0.82f, 0.85f, 0.92f)
+        capsule(hx, hy, hx + dx / l * t * 0.25f, hy + dy / l * t * 0.25f, t * 0.032f, 0.15f, 0.15f, 0.18f)
+        capsule(ex - t * 0.12f, ey, ex + t * 0.05f, ey, t * 0.045f, 0.25f, 0.27f, 0.34f)
+        capsule(ex - t * 0.06f, ey + t * 0.01f, ex + t * 0.02f, ey + t * 0.01f, t * 0.014f, 1f, 0.88f, 0.35f)
     }
 
     companion object {

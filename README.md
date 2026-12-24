@@ -14,8 +14,8 @@ TV presentation, and local music playback.
 | 8-Game Home Screen | Batter Up! Start (Difficulty & Modes) |
 |---|---|
 | ![home](docs/screenshots/28_home_eight_games.jpg) | ![title](docs/screenshots/01_title.jpg) |
-| **Dance Party!** | **Silly Mirrors (Diagonal Time-Warp Scan)** |
-| ![dance](docs/screenshots/37_dance_playing.jpg) | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) |
+| **Dance Party! (Live Spotify BPM & Beat Gauges)** | **Silly Mirrors (Diagonal Time-Warp Scan)** |
+| ![dance](docs/screenshots/38_dance_spotify_live.jpg) | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) |
 
 *All screenshots are rendered from the real GLSL ES 3.00 shaders in headless WebGL2 while scripted
 bots play (`tools/render`, see below).*
@@ -76,24 +76,34 @@ filter). The pitcher mixes four named pitches:
 | All-Star | 8–10 | adds curveballs, 3 in 4 are strikes | timing (±0.2 s) **and** bat height |
 | Pro | 11–12+ | all four pitches, more balls to lay off | tighter timing (±0.14 s) and height, no ring, quicker fielders |
 
-### 2. Dance Party! (4 Music Modes + My Music)
+### 2. Dance Party! (4 Music Modes + Live Beat & Tempo DJ Gauges)
 
-A cartoon dance coach grooves on a neon stage, striking 8 distinct dance moves (*Hands Up*,
-*Airplane*, *Reach Left/Right*, *Super Flex*, *Disco Left/Right*, *Drop Low*). Mirror the coach
-before the 4-beat bar ends to fill your spotlight meter and earn **Good**, **Great**, or **Perfect**
-with streak bonuses. Tempo and move variety scale across Rookie, All-Star, and Pro.
+A cartoon dance coach grooves on a neon concert stage — complete with twin spinning mirror disco
+balls, 6 sweeping volumetric spotlights, thumping speaker towers, a 24-band reactive LED equalizer
+wall, cheering glowstick crowd, and glossy reflective LED dance floor — striking 8 distinct dance
+moves (*Hands Up*, *Airplane*, *Reach Left/Right*, *Super Flex*, *Disco Left/Right*, *Drop Low*).
+Mirror the coach before the 4-beat bar ends to fill your spotlight meter and earn **Good**,
+**Great**, or **Perfect** with streak bonuses.
 
-Choose from **4 music modes** right on the start screen:
-- **Disco Pop**, **Funky Groove**, and **Electro Party** — 3 built-in beat-synced synthesized dance tracks.
-- **My Music** — Open Settings → Dance Party! to pick any local **MP3/M4A** song on your phone, or
-  leave it cleared to play **Spotify / YouTube Music / Apple Music** uninterrupted in the background
-  while the coach and stage lights keep grooving visually.
+An on-screen **DJ Tempo & Beat Gauge Console** displays a curved **60–180 BPM speedometer with a
+live sweeping needle**, a **pulsing Beat Core + 4 glowing measure pads (1–4)**, and an **8-bar
+audio spectrum VU meter**:
 
-| Start screen (Difficulty & 4 Music Modes) | Live neon stage |
+- **Disco Pop**, **Funky Groove**, and **Electro Party** — 3 built-in beat-synced synthesized dance
+  tracks that drive the lights, equalizer wall, and DJ console in lockstep.
+- **My Music (Spotify / YouTube Music / Local MP3)** — Play any song from **Spotify, YouTube Music,
+  Apple Music**, or a local MP3/M4A file in Settings. With optional microphone permission, the
+  on-device **real-time Beat & Tempo Tracker** listens to the room audio (`AudioRecord` 4-band
+  crossover + spectral-flux onset detector + BPM lock), locking the coach's dance groove, spotlights,
+  LED wall, beat pads, and BPM speedometer straight onto the real song!
+
+| Start screen (Difficulty & 4 Music Modes) | Live Spotify BPM & Beat Lock (`127 BPM · LIVE LOCK`) |
 |---|---|
-| ![dance title](docs/screenshots/36_dance_title.jpg) | ![dance playing](docs/screenshots/37_dance_playing.jpg) |
+| ![dance title](docs/screenshots/36_dance_title.jpg) | ![dance spotify](docs/screenshots/38_dance_spotify_live.jpg) |
+| **Built-in Track Neon Concert Stage** | **Hands-free X-arms exit** |
+| ![dance playing](docs/screenshots/37_dance_playing.jpg) | ![exit gesture](docs/screenshots/39_exit_gesture.jpg) |
 
-### 3. Silly Mirrors (27 Camera Tricks)
+### 3. Silly Mirrors (27 Camera Tricks + Hands-Free Auto-Cycle)
 
 A full-screen hands-free funhouse mirror, freeze-frame Time-Warp Scan studio, live Emoji Face booth,
 and wild camera lens playground with **27 interactive effects** across 4 modes (automatically switching
@@ -111,52 +121,62 @@ CameraX/ML Kit capture to higher-resolution RGBA frames):
   **8-Bit Pixel**, **Comic Hero**, **Neon X-Ray**, **Ghost Trail** (rainbow motion echo), and
   **Upside-Down World**.
 
-Hover your hand over **`< Prev`**, **`Next >`**, **`Freeze!` / `Scan Again`**, **`Mode`**,
-**`Random!`**, or **`Home`** (or tap on the phone) anytime.
+**Kid-friendly Hands-Free Auto-Cycle** is **ON by default** so younger kids can simply stand in
+front of the TV and enjoy a live parade of silly mirrors without having to reach for buttons! A
+glowing countdown bar inside the bottom banner shows when the next filter arrives, and Auto-Cycle
+smartly pauses whenever you **Freeze!** a shot or while a **Time-Warp Scan** is sweeping. Hover
+your hand (or tap) on **`Auto: ON`** (cycles current category) → **`Auto: Mix`** (cycles across all
+27 effects!) → **`Auto: OFF`**, alongside **`< Prev`**, **`Next >`**, **`Freeze!` / `Scan Again`**,
+**`Mode`**, and **`Random!`**.
 
-| Start screen | Diagonal Time-Warp Scan |
+| Start screen | Funhouse Giant Head + Auto-Cycle Countdown |
 |---|---|
-| ![mirror title](docs/screenshots/41_mirror_title.jpg) | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) |
-| **Live Emoji Face (Laughing Cry)** | **Wild Lens (Quad Clone Pop Art)** |
-| ![emoji](docs/screenshots/44_mirror_emoji_laugh.jpg) | ![quad clone](docs/screenshots/46_mirror_quad_clone.jpg) |
+| ![mirror title](docs/screenshots/41_mirror_title.jpg) | ![giant head](docs/screenshots/42_mirror_giant_head.jpg) |
+| **Diagonal Time-Warp Scan** | **Live Emoji Face (Laughing Cry)** |
+| ![time warp](docs/screenshots/43_mirror_time_warp.jpg) | ![emoji](docs/screenshots/44_mirror_emoji_laugh.jpg) |
 
 ### 4. Temple Quest
 
 A jungle adventure in four timed challenges — finish each in time to win its gem:
-1. **River crossing**: paddle a raft past crocodiles by pulling your arms down like paddles.
-2. **Temple wall**: climb by reaching up to the glowing stone with the matching hand.
-3. **Boulder run**: step left or right to dodge boulders and duck under logs.
-4. **The golden monkey**: grab five statue pieces from shelves and stack them on the pedestal from
-   bottom to top so the treasure door slides open.
+1. **River crossing**: paddle a raft past crocodiles with water wakes, ripples, and fireflies by
+   pulling your arms down like paddles.
+2. **Temple wall**: climb by reaching up to the glowing stone handholds with the matching hand.
+3. **Boulder run**: sprint through a flickering torchlit Mayan stone corridor, stepping left/right
+   on glowing lane pads to dodge boulders and ducking under hanging logs.
+4. **The golden monkey**: grab five statue pieces from shelves in a sunbeam-lit shrine and stack
+   them on the glowing pedestal from bottom to top so the treasure door slides open.
 
-| River crossing | Golden monkey |
-|---|---|
-| ![river](docs/screenshots/22_temple_river.jpg) | ![monkey](docs/screenshots/25_temple_monkey_build.jpg) |
+| River crossing | Torchlit boulder run | Golden monkey |
+|---|---|---|
+| ![river](docs/screenshots/22_temple_river.jpg) | ![boulders](docs/screenshots/24_temple_boulders.jpg) | ![monkey](docs/screenshots/25_temple_monkey_build.jpg) |
 
 ### 5. Bubble Pop
 
-Bubbles drift up over a sunny meadow — pop them with your hands! Rainbow bubbles are worth 30,
-golden star bubbles 100, and quick pops build a combo. One minute per round; great for the youngest
-players.
+Bubbles drift up over a sunny meadow with fluttering butterflies and sunlit pollen motes — pop them
+with glowing hand halos for rainbow splash rings! Rainbow bubbles are worth 30, golden star bubbles
+100, and quick pops build a combo. One minute per round; great for the youngest players.
 
 ![bubble pop](docs/screenshots/27_bubble_pop.jpg)
 
 ### 6. Hoop Shot
 
 Hold the ball at your chest, then **push both hands up toward the hoop** to shoot. Upward speed sets
-distance and aim sets left/right. Baskets score 100, swishes 150, with streak bonuses; on All-Star
-and Pro the hoop slides side to side.
+distance and aim sets left/right with a glowing shot arc trail — hit 3+ in a row to go **ON FIRE!**
+with blazing shot trails and a fiery hoop aura. Baskets score 100, swishes 150, with streak bonuses;
+on All-Star and Pro the hoop slides side to side.
 
 ### 7. Fruit Chop
 
-Fruit flies up from below — **swipe your hands fast** to slice it in half! Melons and golden fruit
-pay the most, multi-slices build combos, and prickly cactus balls cost points.
+Fruit flies up from below — **swipe your hands fast** with neon katana blade trails to slice it in
+half with juicy splash bursts! Melons and orbiting-star golden fruit pay the most, multi-slices
+build combos, and pulsing-red prickly cactus balls cost points.
 
 ### 8. Mini Golf
 
-Six top-down holes with walls and sliding gates. **Hold your hands together low** like a putter,
-**lean** left/right to aim, **swing back** (farther hits harder), and **swing through** to putt.
-Hole-in-one 500, birdie 300, par 200; Rookies get 4 holes with a bigger cup and aim assist.
+Six top-down holes with checkerboard mowed putting turf, 3D-beveled brass-bolted timber rails,
+walls, and sliding gates. **Hold your hands together low** like a chrome mallet putter, **lean**
+left/right with a dotted aim trajectory, **swing back** (farther hits harder), and **swing through**
+to putt. Hole-in-one 500, birdie 300, par 200; Rookies get 4 holes with a bigger cup and aim assist.
 
 | Hoop Shot | Fruit Chop | Mini Golf |
 |---|---|---|
@@ -220,8 +240,8 @@ core/   Platform-independent Kotlin (builds and tests on any JVM)
   games/    Screen, HomeScreen (8-game 4x2 grid), CameraGame (start pills, positions, X-arms exit),
             baseball/ (4 modes), temple/, bubbles/, hoops/, fruit/, golf/, dance/ (4 songs), mirror/ (27 tricks)
   gl/       GLES 3.0 facade, instanced SpriteBatch, TextRenderer, ImageRenderer
-  audio/    Real-time SoundMixer, synthesized Sfx & musical notes, Ambience
-app/    Android shell: CameraX + Camera2 wide lens, ML Kit pose, GLSurfaceView, TvPresentation, MediaPlayer, Prefs
+  audio/    Real-time SoundMixer, synthesized Sfx & musical notes, Ambience, BeatTracker (live BPM & beat lock)
+app/    Android shell: CameraX + Camera2 wide lens, ML Kit pose, GLSurfaceView, TvPresentation, AudioBeatDetector, MediaPlayer, Prefs
   src/main/assets/shaders/   ballpark.frag, temple.frag, meadow.frag, dance.frag, mirror.frag, menu.frag, shape.frag, ...
 tools/render/replay.js       Replays recorded GL logs in headless Chromium WebGL2 -> PNG
 ```

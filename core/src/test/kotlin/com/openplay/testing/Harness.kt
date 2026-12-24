@@ -38,6 +38,8 @@ class Harness(
     val explorer = ExplorerBot()
     /** True to have the [explorer] in front of the camera instead of the baseball [bot]. */
     var useExplorer = gameId != "baseball"
+    /** Optional synthetic audio beat feed for testing Dance Party My Music / Spotify mode. */
+    var audioBeatSource: com.openplay.audio.AudioBeatSource = com.openplay.audio.AudioBeatSource.None
     val aspect get() = width.toFloat() / height
     var now = 1_000_000_000L
         private set
@@ -53,6 +55,7 @@ class Harness(
             TouchInput(), settings, ScoreStore.InMemory(),
             { if (useExplorer) explorer.latest() else bot.latest() },
             startAtHome = gameId == null,
+            audioBeat = com.openplay.audio.AudioBeatSource { now -> audioBeatSource.latest(now) },
         )
         engine.onSurfaceCreated { name -> File(SHADERS, name).readText() }
         engine.onSurfaceChanged(width, height)

@@ -44,12 +44,14 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
     /** A half of a chopped fruit, flying apart and falling. */
     private class Half(var x: Float, var y: Float, var vx: Float, var vy: Float, val kind: Kind, val side: Int, var angle: Float, val spin: Float, var age: Float = 0f)
     private class Drop(var x: Float, var y: Float, var vx: Float, var vy: Float, val c: FloatArray, var age: Float = 0f)
+    private class SliceFlash(val x: Float, val y: Float, val dx: Float, val dy: Float, val c: FloatArray, var age: Float = 0f)
     /** Where a hand has been lately, for the swipe trail and speed. */
     private class Trail { val x = FloatArray(8); val y = FloatArray(8); var n = 0; var speed = 0f; var lastX = 0f; var lastY = 0f; var has = false; var lastTime = 0f; var comboUntil = 0f; var comboCount = 0 }
 
     val fruits = ArrayList<Fruit>()
     private val halves = ArrayList<Half>()
     private val drops = ArrayList<Drop>()
+    private val flashes = ArrayList<SliceFlash>()
     private val trails = arrayOf(Trail(), Trail(), Trail())
     var chopped = 0
         private set
@@ -67,7 +69,7 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
     private val chopSpeed get() = when (difficulty) { Difficulty.ROOKIE -> 0.7f; Difficulty.ALL_STAR -> 0.95f; Difficulty.PRO -> 1.2f }
 
     override fun startRound() {
-        fruits.clear(); halves.clear(); drops.clear()
+        fruits.clear(); halves.clear(); drops.clear(); flashes.clear()
         chopped = 0
         cactusHits = 0
         timeLeft = ROUND_SECONDS
@@ -132,6 +134,8 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
             d.y += d.vy * dt
         }
         drops.removeAll { it.age > 0.7f }
+        for (fl in flashes) fl.age += dt
+        flashes.removeAll { it.age > 0.32f }
     }
 
     override fun updatePlaying(dt: Float) {
@@ -157,18 +161,17 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
         if (input.hasBody) {
             for (w in listOf(Joint.LEFT_WRIST, Joint.RIGHT_WRIST)) {
                 val i = w.ordinal
-                if (body.visible[i]) swipe(trails[used], body.sx[i], body.sy[i], dt) else trails[used].has = false
+                if (body.visible[i]) swipe(trails[used], body.sx[i], body.sy[i]) else trails[used].has = false
                 used++
             }
         } else if (input.fingerDown) {
-            swipe(trails[2], input.fingerX, input.fingerY, dt)
-            used = 3
+            swipe(trails[2], input.fingerX, input.fingerY)
         }
         if (!input.fingerDown) trails[2].has = false
     }
 
     /** One hand moved from where it was to ([x], [y]): chop anything it swept through fast. */
-    private fun swipe(t: Trail, x: Float, y: Float, dt: Float) {
+    private fun swipe(t: Trail, x: Float, y: Float) {
         val now = frame.time
         if (!t.has) {
             t.has = true; t.lastX = x; t.lastY = y; t.n = 0; t.speed = 0f; t.lastTime = now
@@ -218,6 +221,7 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
         val cut = atan2(dy, dx)
         val nx = -sin(cut)
         val ny = cos(cut)
+        flashes += SliceFlash(f.x, f.y, cos(cut), sin(cut), f.kind.flesh)
         for (side in 1..2) {
             val s = if (side == 1) -1f else 1f
             halves += Half(f.x, f.y, f.vx + nx * s * 0.25f, f.vy * 0.5f + ny * s * 0.25f, f.kind, side, cut - 1.5708f, s * 3f)
@@ -263,7 +267,7 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun drawWorld() {
-        drawAvatar(CHEF, if (phase == Phase.PLAYING) 1f else 0.85f)
+        drawAvatar(CHEF, if (phase == Phase.PLAYING) 1f else 0.85f, excited = flashes.isNotEmpty())
         for (h in halves) {
             val a = (1f - (h.age - 2f).coerceAtLeast(0f)).coerceIn(0f, 1f)
             if (h.kind == Kind.CACTUS) continue
@@ -273,11 +277,22 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
         }
         for (f in fruits) {
             if (f.kind == Kind.CACTUS) {
+                // Pulsing red danger warning aura around prickly cactus balls!
+                val pulse = 0.5f + 0.5f * sin(frame.time * 9f)
+                shape(Shapes.GLOW, f.x, f.y, f.r * 2.1f, 1f, 0.22f, 0.18f, 0.25f + 0.2f * pulse)
+                shape(Shapes.RING, f.x, f.y, f.r * (1.28f + 0.08f * pulse), 1f, 0.35f, 0.28f, 0.55f, p1 = 0.1f)
                 if (image(f.kind.art, f.x, f.y, f.r * 2.5f, angle = sin(f.spin) * 0.4f)) continue
                 shape(Shapes.CACTUS, f.x, f.y, f.r * 1.15f, 1f, 1f, 1f, angle = f.spin * 0.3f)
                 continue
             }
-            if (f.kind == Kind.GOLDEN) shape(Shapes.GLOW, f.x, f.y, f.r * 2.6f, 1f, 0.85f, 0.3f, 0.6f)
+            if (f.kind == Kind.GOLDEN) {
+                shape(Shapes.GLOW, f.x, f.y, f.r * 2.8f, 1f, 0.88f, 0.3f, 0.65f)
+                // Orbiting golden star sparkles around Golden Fruit!
+                for (s in 0..2) {
+                    val a = frame.time * 3.5f + s * 2.09f
+                    shape(Shapes.STAR, f.x + cos(a) * f.r * 1.35f, f.y + sin(a) * f.r * 1.35f, 0.016f, 1f, 0.96f, 0.45f, 0.95f, angle = a)
+                }
+            }
             if (image(f.kind.art, f.x, f.y, f.r * 2.3f, angle = f.spin)) continue
             shape(Shapes.FRUIT, f.x, f.y, f.r, 1f, 1f, 1f, p1 = f.kind.shade.toFloat(), angle = f.spin)
             if (f.kind == Kind.APPLE) {
@@ -286,18 +301,30 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
                 capsule(sx, sy, sx - sin(f.spin) * f.r * 0.3f, sy + cos(f.spin) * f.r * 0.3f, f.r * 0.08f, 0.4f, 0.25f, 0.1f)
             }
         }
-        for (d in drops) {
-            val a = 1f - d.age / 0.7f
-            shape(Shapes.DISC, d.x, d.y, 0.009f * (1f - d.age), d.c[0], d.c[1], d.c[2], a)
+        // Crisp diagonal katana slice flashes & juicy mist rings!
+        for (fl in flashes) {
+            val k = fl.age / 0.32f
+            val a = (1f - k).coerceIn(0f, 1f)
+            val half = 0.11f + k * 0.09f
+            shape(Shapes.GLOW, fl.x, fl.y, 0.09f + k * 0.12f, fl.c[0], fl.c[1], fl.c[2], a * 0.55f)
+            shape(Shapes.RING, fl.x, fl.y, 0.04f + k * 0.12f, fl.c[0], fl.c[1], fl.c[2], a * 0.65f, p1 = 0.12f)
+            capsule(fl.x - fl.dx * half, fl.y - fl.dy * half, fl.x + fl.dx * half, fl.y + fl.dy * half, 0.008f * a, 1f, 0.98f, 0.82f, a, Shapes.GLOW_CAPSULE)
         }
-        // Glowing trails behind fast hands.
+        for (d in drops) {
+            val a = (1f - d.age / 0.7f).coerceIn(0f, 1f)
+            shape(Shapes.GLOW, d.x, d.y, 0.018f * a, d.c[0], d.c[1], d.c[2], a * 0.35f)
+            shape(Shapes.DISC, d.x, d.y, 0.0095f * (1f - d.age * 0.8f), d.c[0], d.c[1], d.c[2], a)
+        }
+        // Dual-layer electric cyan & bright white katana swipe trails behind fast hands!
         for (t in trails) {
             if (!t.has || t.n < 2 || t.speed < chopSpeed * 0.7f) continue
-            val glow = ((t.speed - chopSpeed * 0.7f) / chopSpeed).coerceIn(0.2f, 1f)
+            val glow = ((t.speed - chopSpeed * 0.7f) / chopSpeed).coerceIn(0.25f, 1f)
             for (i in 0 until t.n - 1) {
                 val k = 1f - i / t.x.size.toFloat()
-                capsule(t.x[i], t.y[i], t.x[i + 1], t.y[i + 1], 0.012f * k + 0.004f, 0.85f, 0.95f, 1f, glow * k, Shapes.GLOW_CAPSULE)
+                capsule(t.x[i], t.y[i], t.x[i + 1], t.y[i + 1], 0.022f * k + 0.006f, 0.25f, 0.88f, 1f, glow * k * 0.55f, Shapes.GLOW_CAPSULE)
+                capsule(t.x[i], t.y[i], t.x[i + 1], t.y[i + 1], 0.0085f * k + 0.002f, 1f, 0.98f, 0.9f, glow * k, Shapes.GLOW_CAPSULE)
             }
+            shape(Shapes.STAR, t.x[0], t.y[0], 0.022f * glow, 1f, 0.98f, 0.75f, glow * 0.9f, angle = frame.time * 12f)
         }
         if (ouch > 0f) panel(aspect / 2f, 0.5f, aspect * 1.1f, 1.1f, 0f, 1f, 0.2f, 0.1f, ouch * 0.35f)
     }

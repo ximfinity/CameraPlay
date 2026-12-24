@@ -235,19 +235,29 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         val ny = (y(ls) + y(rs)) / 2f
         val hx = if (ok(lh) && ok(rh)) (x(lh) + x(rh)) / 2f else nx
         val hy = if (ok(lh) && ok(rh)) (y(lh) + y(rh)) / 2f else ny - t
-        val shoe = floatArrayOf(0.15f, 0.12f, 0.12f)
+        val shoe = floatArrayOf(0.15f, 0.13f, 0.17f)
+        val sole = floatArrayOf(0.95f, 0.96f, 0.98f)
+        val la = Joint.LEFT_ANKLE; val ra = Joint.RIGHT_ANKLE
 
-        // Legs, then short neck behind the collar, then torso, head, and arms in front.
-        stick(lh, Joint.LEFT_KNEE, t * 0.1f, look.pants); stick(Joint.LEFT_KNEE, Joint.LEFT_ANKLE, t * 0.09f, look.pants)
-        stick(rh, Joint.RIGHT_KNEE, t * 0.1f, look.pants); stick(Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE, t * 0.09f, look.pants)
-        for (a in listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE)) if (ok(a)) {
-            val side = if (x(a) < hx) -1f else 1f
-            capsule(x(a), y(a) - t * 0.03f, x(a) + side * t * 0.12f, y(a) - t * 0.05f, t * 0.06f, shoe[0], shoe[1], shoe[2], alpha)
+        // Soft ground contact shadow anchoring the avatar cleanly on the floor/raft/ground.
+        if (ok(la) && ok(ra)) {
+            val footX = (x(la) + x(ra)) * 0.5f
+            val footY = minOf(y(la), y(ra)) - t * 0.055f
+            panel(footX, footY, t * 0.92f, t * 0.20f, t * 0.10f, 0f, 0f, 0f, 0.28f * alpha)
         }
-        if (ok(lh) && ok(rh)) capsule(x(lh), y(lh), x(rh), y(rh), t * 0.12f, look.pants[0], look.pants[1], look.pants[2], alpha)
 
-        val width = (hypot(x(ls) - x(rs), y(ls) - y(rs)) * 0.45f).coerceIn(t * 0.2f, t * 0.42f)
-        val collarY = ny + width * 0.65f
+        // Legs and two-tone sneakers with crisp white soles.
+        stick(lh, Joint.LEFT_KNEE, t * 0.098f, look.pants); stick(Joint.LEFT_KNEE, la, t * 0.088f, look.pants)
+        stick(rh, Joint.RIGHT_KNEE, t * 0.098f, look.pants); stick(Joint.RIGHT_KNEE, ra, t * 0.088f, look.pants)
+        for (a in listOf(la, ra)) if (ok(a)) {
+            val side = if (x(a) < hx) -1f else 1f
+            capsule(x(a), y(a) - t * 0.048f, x(a) + side * t * 0.13f, y(a) - t * 0.056f, t * 0.034f, sole[0], sole[1], sole[2], alpha)
+            capsule(x(a), y(a) - t * 0.026f, x(a) + side * t * 0.115f, y(a) - t * 0.038f, t * 0.052f, shoe[0], shoe[1], shoe[2], alpha)
+        }
+        if (ok(lh) && ok(rh)) capsule(x(lh), y(lh), x(rh), y(rh), t * 0.125f, look.pants[0], look.pants[1], look.pants[2], alpha)
+
+        val width = (hypot(x(ls) - x(rs), y(ls) - y(rs)) * 0.44f).coerceIn(t * 0.21f, t * 0.36f)
+        val collarY = ny + width * 0.62f
         val hr = t * 0.23f
         val n = Joint.NOSE
         val headX = nx + (if (ok(n)) x(n) - nx else 0f).coerceIn(-t * 0.15f, t * 0.15f)
@@ -257,14 +267,53 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
 
         // Short neck drawn behind the shirt collar so it never overlaps the chest.
         capsule(nx, collarY - t * 0.05f, headX, headY - hr * 0.45f, t * 0.072f, look.skin[0] * 0.9f, look.skin[1] * 0.9f, look.skin[2] * 0.9f, alpha)
-        // Torso / shirt.
-        capsule(nx, ny - width * 0.35f, hx, hy + width * 0.2f, width, look.shirt[0], look.shirt[1], look.shirt[2], alpha)
+
+        // Tucked-in shirt torso (hem meets the belt cleanly with zero sliver peeking below!).
+        val beltY = hy + t * 0.06f
+        val waistY = beltY + width * 0.92f
+        val torsoTopY = ny - width * 0.28f
+        capsule(nx, torsoTopY, hx, waistY, width, look.shirt[0], look.shirt[1], look.shirt[2], alpha)
+        // Pants upper waist panel right under the belt so the transition from shirt to pants is razor-clean.
+        panel(hx, hy + t * 0.02f, width * 1.88f, t * 0.14f, t * 0.04f, look.pants[0], look.pants[1], look.pants[2], alpha)
+
+        // Crisp shirt collar trim (or neckerchief/accent trim matching the avatar style).
+        val collarCol = if (look.shirt[0] > 0.9f && look.shirt[1] > 0.9f && look.shirt[2] > 0.9f) look.hat else floatArrayOf(0.97f, 0.97f, 1f)
+        capsule(nx - width * 0.42f, collarY - t * 0.075f, nx + width * 0.42f, collarY - t * 0.075f, t * 0.032f, collarCol[0], collarCol[1], collarCol[2], alpha)
+
+        // Outfit personality detail on the chest: safari strap for explorer, sporty band/star for others.
+        val midX = (nx + hx) * 0.5f
+        val midY = (ny + hy) * 0.56f
+        when (look.hatStyle) {
+            1 -> { // Explorer diagonal satchel strap
+                capsule(nx - width * 0.65f, ny + t * 0.04f, hx + width * 0.68f, beltY + t * 0.05f, t * 0.032f, 0.42f, 0.26f, 0.13f, alpha)
+            }
+            2 -> { // Dancer glowing star emblem
+                shape(Shapes.STAR, midX, midY + t * 0.03f, t * 0.135f, 1f, 0.92f, 0.35f, alpha)
+            }
+            else -> { // Sporty horizontal jersey accent stripe
+                capsule(midX - width * 0.78f, midY + t * 0.04f, midX + width * 0.78f, midY + t * 0.04f, t * 0.032f, look.hat[0], look.hat[1], look.hat[2], alpha * 0.88f)
+            }
+        }
+
+        // Clean horizontal leather belt + gleaming gold buckle dividing shirt and pants.
+        capsule(hx - width * 0.92f, beltY, hx + width * 0.92f, beltY, t * 0.040f, 0.16f, 0.14f, 0.18f, alpha)
+        capsule(hx - t * 0.045f, beltY, hx + t * 0.045f, beltY, t * 0.044f, 0.98f, 0.85f, 0.30f, alpha)
+
         // Head and hat.
         drawCharacterHead(headX, headY, hr, look, alpha, excited)
-        // Arms: sleeve to the elbow, then skin, then a hand.
-        stick(ls, Joint.LEFT_ELBOW, t * 0.085f, look.shirt); stick(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, t * 0.07f, look.skin)
-        stick(rs, Joint.RIGHT_ELBOW, t * 0.085f, look.shirt); stick(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, t * 0.07f, look.skin)
-        for (w in listOf(Joint.LEFT_WRIST, Joint.RIGHT_WRIST)) if (ok(w)) shape(Shapes.DISC, x(w), y(w), t * 0.095f, look.skin[0], look.skin[1], look.skin[2], alpha)
+
+        // Arms: subtly shaded raglan sleeve to the elbow, skin forearm, sporty wristband, and hand.
+        val sleeve = floatArrayOf(look.shirt[0] * 0.88f, look.shirt[1] * 0.88f, look.shirt[2] * 0.90f)
+        stick(ls, Joint.LEFT_ELBOW, t * 0.085f, sleeve); stick(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, t * 0.068f, look.skin)
+        stick(rs, Joint.RIGHT_ELBOW, t * 0.085f, sleeve); stick(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, t * 0.068f, look.skin)
+        for ((e, w) in listOf(Joint.LEFT_ELBOW to Joint.LEFT_WRIST, Joint.RIGHT_ELBOW to Joint.RIGHT_WRIST)) {
+            if (ok(e) && ok(w)) {
+                val bx = x(e) + (x(w) - x(e)) * 0.82f
+                val by = y(e) + (y(w) - y(e)) * 0.82f
+                shape(Shapes.DISC, bx, by, t * 0.072f, look.hat[0], look.hat[1], look.hat[2], alpha)
+            }
+            if (ok(w)) shape(Shapes.DISC, x(w), y(w), t * 0.092f, look.skin[0], look.skin[1], look.skin[2], alpha)
+        }
     }
 
     // --- Frame plumbing -------------------------------------------------------------------------
@@ -564,13 +613,31 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         label("Score $score", aspect / 2f, 0.56f, 0.1f)
     }
 
-    /** Score and status while playing (and during the countdown). */
+    /** Score and status while playing (and during the countdown), framed in crisp broadcast glass pills. */
     protected open fun drawHud() {
-        val bounce = 1f + scoreBounce * 0.35f
-        label("Score $score", 0.2f, 0.93f, 0.065f * bounce, 1f, 1f, 1f)
-        if (best > 0) label("Best $best", 0.2f, 0.86f, 0.04f, 0.8f, 0.8f, 0.8f, 0.8f)
+        val bounce = 1f + scoreBounce * 0.25f
+        val scoreStr = "Score $score"
+        val bestStr = if (best > 0) "Best $best" else ""
+        val scoreW = maxOf(labelWidth(scoreStr, 0.048f), if (bestStr.isNotEmpty()) labelWidth(bestStr, 0.028f) else 0f) + 0.08f
+        val pillW = scoreW.coerceIn(0.28f, 0.46f)
+        val pillH = if (best > 0) 0.105f else 0.074f
+        val pillX = 0.03f + pillW * 0.5f
+        val pillY = 0.975f - pillH * 0.5f
+        panel(pillX, pillY, pillW, pillH, 0.022f, 0.06f, 0.09f, 0.17f, 0.82f, rim = 0.78f)
+        if (best > 0) {
+            label(scoreStr, pillX, pillY + 0.017f, 0.046f * bounce, 1f, 0.96f, 0.6f)
+            label(bestStr, pillX, pillY - 0.026f, 0.027f, 0.78f, 0.85f, 0.95f, 0.9f)
+        } else {
+            label(scoreStr, pillX, pillY, 0.048f * bounce, 1f, 0.96f, 0.6f)
+        }
         val status = statusText()
-        if (status.isNotEmpty()) label(status, aspect - 0.24f, 0.93f, 0.05f, 1f, 1f, 1f)
+        if (status.isNotEmpty()) {
+            val stW = (labelWidth(status, 0.042f) + 0.08f).coerceIn(0.22f, 0.46f)
+            val stX = aspect - 0.03f - stW * 0.5f
+            val stY = 0.935f
+            panel(stX, stY, stW, 0.072f, 0.022f, 0.06f, 0.09f, 0.17f, 0.82f, rim = 0.78f)
+            label(status, stX, stY, 0.042f, 0.95f, 0.98f, 1f)
+        }
     }
 
     private fun drawAttract() {

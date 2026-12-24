@@ -100,32 +100,77 @@ vec3 corridorScene(vec2 p) {
     float sc = (vUv.y - HORIZON) / 0.42;            // ... or the ceiling
     vec3 col;
     float s;
+    float zPos = 0.0;
     if (sf > sw && sf > 0.0) {
         s = sf;
         float d = (1.0 / s - 1.0) / 7.0;
-        vec2 uv = vec2((p.x - cx) / s, d * 8.0 + uScroll * 3.3);
-        vec2 t = fract(uv * vec2(2.5, 1.0));
-        col = mix(vec3(0.36, 0.32, 0.26), vec3(0.48, 0.43, 0.34), hash12(floor(uv * vec2(2.5, 1.0))));
-        col *= mix(0.45, 1.0, smoothstep(0.0, 0.05, min(min(t.x, 1.0 - t.x), min(t.y, 1.0 - t.y))));
+        zPos = d * 8.0 + uScroll * 3.3;
+        vec2 uv = vec2((p.x - cx) / s, zPos);
+        vec2 t = fract(uv * vec2(2.6, 1.0));
+        float tileVar = hash12(floor(uv * vec2(2.6, 1.0)));
+        col = mix(vec3(0.32, 0.27, 0.21), vec3(0.49, 0.42, 0.32), tileVar);
+        col *= 0.88 + 0.22 * fbm2(uv * 3.5, 3);
+        float mortar = smoothstep(0.0, 0.055, min(min(t.x, 1.0 - t.x), min(t.y, 1.0 - t.y)));
+        col *= mix(0.38, 1.0, mortar);
+        // Subtle moss along the wall baseboards.
+        float edgeMoss = smoothstep(0.55, 0.78, abs((p.x - cx) / s));
+        col = mix(col, vec3(0.18, 0.32, 0.14), edgeMoss * 0.45);
+        // Warm torchlight pools cast down onto the cobblestones!
+        float tz = fract(zPos / 3.0);
+        float flick = 0.85 + 0.15 * sin(uTime * 13.0 + floor(zPos / 3.0) * 7.0);
+        float wallNear = smoothstep(0.2, 0.78, abs((p.x - cx) / s));
+        float floorGlow = exp(-pow((tz - 0.5) * 4.2, 2.0)) * wallNear;
+        col += vec3(0.85, 0.45, 0.14) * floorGlow * flick * 0.42;
     } else if (sc > sw && sc > 0.0) {
         s = sc;
-        col = vec3(0.16, 0.13, 0.1) * (0.8 + 0.4 * fbm2(vec2(p.x / s, (1.0 / s) * 2.0 + uScroll * 3.3), 3));
+        zPos = ((1.0 / s - 1.0) / 7.0) * 8.0 + uScroll * 3.3;
+        float beam = smoothstep(0.08, 0.0, abs(fract(zPos / 3.0) - 0.5));
+        col = vec3(0.15, 0.12, 0.09) * (0.8 + 0.35 * fbm2(vec2(p.x / s, zPos * 0.4), 3));
+        col = mix(col, vec3(0.24, 0.19, 0.13), beam * 0.65);
     } else {
         s = max(sw, 1e-3);
         float d = (1.0 / s - 1.0) / 7.0;
-        vec2 q = vec2(d * 8.0 + uScroll * 3.3, (vUv.y - HORIZON) / s * 0.6);
-        col = stone(q * vec2(0.18, 1.0), 4.0) * 0.9;
-        // Torches every few meters, flickering.
-        float z = d * 8.0 + uScroll * 3.3;
-        float tz = fract(z / 3.0);
-        float flick = 0.8 + 0.2 * sin(uTime * 13.0 + floor(z / 3.0) * 7.0);
-        float glow = exp(-pow((tz - 0.5) * 9.0, 2.0)) * exp(-pow(((vUv.y - HORIZON) / s - 0.12) * 6.0, 2.0));
-        col += vec3(1.0, 0.55, 0.2) * glow * flick * 0.9;
+        zPos = d * 8.0 + uScroll * 3.3;
+        float wy = (vUv.y - HORIZON) / s;
+        vec2 q = vec2(zPos, wy * 0.6);
+        col = stone(q * vec2(0.18, 1.0), 4.0) * 0.88;
+        // Carved golden Mayan relief band along the upper corridor wall.
+        if (abs(wy - 0.25) < 0.032) {
+            float glyph = 0.78 + 0.22 * sin(zPos * 16.0);
+            col = mix(col, vec3(0.76, 0.60, 0.26) * glyph, 0.65);
+        }
+        // Wall sconces & flickering torches every 3 meters!
+        float tz = fract(zPos / 3.0);
+        float tid = floor(zPos / 3.0);
+        float flick = 0.84 + 0.16 * sin(uTime * 14.0 + tid * 7.0) * cos(uTime * 8.3 + tid);
+        vec2 tp = vec2((tz - 0.5) * 2.4, wy - 0.10);
+        // Bronze torch bracket below flame.
+        if (abs(tp.x) < 0.06 && tp.y < 0.0 && tp.y > -0.14) {
+            col = vec3(0.24, 0.17, 0.10);
+        }
+        // Warm radial torch glow illuminating nearby stones.
+        float glow = exp(-dot(tp * vec2(2.6, 4.2), tp * vec2(2.6, 4.2)));
+        col += vec3(1.0, 0.52, 0.16) * glow * flick * 0.95;
+        // Bright teardrop flame core.
+        float flame = length((tp - vec2(sin(uTime * 16.0 + tid) * 0.015, 0.035)) * vec2(5.5, 3.2));
+        float fMask = 1.0 - smoothstep(0.18, 0.36, flame / flick);
+        col = mix(col, vec3(1.0, 0.92, 0.45), fMask);
     }
-    // Darker far away.
+    // Atmospheric distance depth: dark cavern fading into a mysterious warm golden exit glow!
     float far = clamp(1.0 - s, 0.0, 1.0);
-    col = mix(col, vec3(0.03, 0.02, 0.02), smoothstep(0.55, 0.97, far));
-    col *= 0.85 + 0.15 * sin(uTime * 9.0) * 0.1 + 0.15;
+    vec3 fogCol = vec3(0.06, 0.04, 0.03);
+    col = mix(col, fogCol, smoothstep(0.50, 0.94, far));
+    float exitGlow = exp(-length((p - vec2(cx, HORIZON)) * vec2(2.4, 3.4)) * 3.2);
+    col += vec3(1.0, 0.72, 0.28) * exitGlow * 0.42;
+    // Floating golden fire embers drifting upward in the torchlit air!
+    vec2 eg = p * 22.0 + vec2(sin(uTime * 0.7) * 0.4, -uTime * 1.4);
+    vec2 ec = floor(eg);
+    vec2 eh = hash22(ec);
+    float ember = smoothstep(0.12, 0.02, length(fract(eg) - eh)) * step(0.88, hash12(ec + 9.0));
+    col += vec3(1.0, 0.75, 0.28) * ember * (0.55 + 0.45 * sin(uTime * 8.0 + eh.x * 20.0));
+    // Subtle corner vignette for dramatic corridor immersion.
+    vec2 qv = vUv - 0.5;
+    col *= 1.0 - dot(qv, qv) * 0.55;
     return col;
 }
 

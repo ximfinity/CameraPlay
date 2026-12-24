@@ -175,7 +175,7 @@ class RenderFramesTest {
         hg.capture("35_golf_rolling")
         hg.gl.write(File(out, "golf.json"), hg.width, hg.height)
 
-        // Dance Party! title (with best position card), gameplay (Coach + Player), and exit gesture overlay.
+        // Dance Party! title (with best position card), gameplay (Coach + Player), Spotify live beat gauges, and exit gesture overlay.
         val hd = Harness(com.openplay.engine.Difficulty.ALL_STAR, gameId = "dance")
         val dance = hd.engine.game as com.openplay.games.dance.DanceGame
         hd.explorer.script = { handsDown() }
@@ -189,6 +189,26 @@ class RenderFramesTest {
         hd.runSeconds(1.1f)
         hd.capture("39_exit_gesture")
         hd.gl.write(File(out, "dance.json"), hd.width, hd.height)
+
+        // Dance Party! My Music / Spotify mode with live 128 BPM tempo lock and bouncing VU/beat gauges!
+        val hs = Harness(com.openplay.engine.Difficulty.ALL_STAR, gameId = "dance")
+        hs.settings.of("dance").mode = com.openplay.games.dance.DanceGame.Song.CUSTOM.id
+        val sBeatNs = (60.0 / 128.0 * 1e9).toLong()
+        hs.audioBeatSource = com.openplay.audio.AudioBeatSource { now ->
+            val cnt = (now / sBeatNs).toInt()
+            val ph = ((now % sBeatNs).toFloat() / sBeatNs).coerceIn(0f, 1f)
+            com.openplay.audio.AudioBeatState(
+                listening = true, signalActive = true, bpm = 128f, confidence = 0.92f,
+                beatPulse = (1f - ph * 3.2f).coerceIn(0f, 1f), beatCount = cnt,
+                level = 0.85f, bass = 0.88f, midLow = 0.72f, midHigh = 0.80f, treble = 0.68f,
+            )
+        }
+        val danceSpot = hs.engine.game as com.openplay.games.dance.DanceGame
+        com.openplay.testing.playDance(hs, danceSpot)
+        hs.runUntil(10f) { danceSpot.phase == CameraGame.Phase.PLAYING }
+        hs.runSeconds(3.2f)
+        hs.capture("38_dance_spotify_live")
+        hs.gl.write(File(out, "dance_spotify.json"), hs.width, hs.height)
 
         // Baseball HR Derby mode gameplay HUD.
         val derby = Harness(Difficulty.ALL_STAR, gameId = "baseball")

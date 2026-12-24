@@ -106,6 +106,16 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
 
     enum class ScanState { SCANNING, FROZEN }
 
+    /** Hands-free filter cycling mode so young kids never need to reach for buttons. */
+    enum class AutoMode(val label: String) {
+        /** Automatically cycles through every filter in the active category. */
+        CATEGORY("Auto: ON"),
+        /** Automatically tours all 27 filters across Mirrors, Time Warp, Emojis, and Wild Lenses. */
+        ALL_MIX("Auto: Mix"),
+        /** Stays on the current filter until switched manually. */
+        OFF("Auto: OFF"),
+    }
+
     private class Sticker(
         var x: Float, var y: Float, var vx: Float, var vy: Float,
         var age: Float, val kind: Int, val r: Float, val g: Float, val b: Float,
@@ -115,7 +125,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         get() = Category.entries.firstOrNull { it.id == selectedModeId } ?: Category.MIRRORS
 
     override val startModes = Category.entries.map { ModeOption(it.id, it.label) }
-    override val howToPlay: String get() = category.desc
+    override val howToPlay: String get() = "${category.desc}\nAuto-cycles hands-free — tap Auto anytime to Mix All 27 or pause!"
     override val bestPosition = "Stand 1.5-2.5 m back, facing the TV,\nwith your face and arms clearly in view!"
     override val tagline = "Funny lenses & scans"
 
@@ -133,6 +143,10 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     var manualFreeze: Boolean = false
         private set
     var snapsTaken: Int = 0
+        private set
+    var autoMode: AutoMode = AutoMode.CATEGORY
+        private set
+    var autoTimer: Float = 0f
         private set
     val triedEffects = HashSet<Effect>()
 
@@ -178,6 +192,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     private val prevBtn = HoverButton(BTN_HOLD)
     private val nextBtn = HoverButton(BTN_HOLD)
     private val actionBtn = HoverButton(BTN_HOLD)
+    private val autoBtn = HoverButton(BTN_HOLD)
     private val shuffleBtn = HoverButton(BTN_HOLD)
     private val categoryBtn = HoverButton(BTN_HOLD)
 
@@ -217,6 +232,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         prevBtn.reset()
         nextBtn.reset()
         actionBtn.reset()
+        autoBtn.reset()
         shuffleBtn.reset()
         categoryBtn.reset()
     }
@@ -230,6 +246,8 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         manualFreeze = false
         manualFreezeTimer = 0f
         flash = 0f
+        autoMode = AutoMode.CATEGORY
+        autoTimer = 0f
         resetButtons()
         selectEffect(effectsFor(category).first(), playSound = false)
     }
@@ -248,11 +266,19 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         Difficulty.PRO -> 3.4f
     }
 
-    /** Switches to [effect], resetting scan/freeze state and awarding discovery points for new tricks. */
+    /** Seconds each filter stays active before Auto-Cycle advances to the next silly trick. */
+    fun autoInterval(): Float = when (difficulty) {
+        Difficulty.ROOKIE -> 10.0f
+        Difficulty.ALL_STAR -> 8.0f
+        Difficulty.PRO -> 6.5f
+    }
+
+    /** Switches to [effect], resetting scan/freeze/auto timers and awarding discovery points for new tricks. */
     fun selectEffect(effect: Effect, playSound: Boolean = true) {
         activeEffect = effect
         manualFreeze = false
         manualFreezeTimer = 0f
+        autoTimer = 0f
         if (effect.category == Category.TIME_WARP) {
             startScan()
         } else {
@@ -276,6 +302,32 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         val idx = list.indexOf(activeEffect).coerceAtLeast(0)
         val next = list[(idx + delta + list.size) % list.size]
         selectEffect(next)
+    }
+
+    /** Cycles through all 27 effects across all categories when in [AutoMode.ALL_MIX]. */
+    private fun stepAutoEffect() {
+        if (autoMode == AutoMode.ALL_MIX) {
+            val all = Effect.entries
+            val next = all[(all.indexOf(activeEffect) + 1) % all.size]
+            settings.of(id).mode = next.category.id
+            selectEffect(next)
+        } else {
+            stepEffect(1)
+        }
+    }
+
+    /** Cycles Auto-Cycle mode: Auto: ON (Category) -> Auto: Mix (All 27) -> Auto: OFF. */
+    fun toggleAutoMode() {
+        val modes = AutoMode.entries
+        autoMode = modes[(autoMode.ordinal + 1) % modes.size]
+        autoTimer = 0f
+        frame.sound.play(Sfx.CLICK, 0.75f)
+        val sub = when (autoMode) {
+            AutoMode.CATEGORY -> "Cycling ${activeEffect.category.label} every ${autoInterval().toInt()}s"
+            AutoMode.ALL_MIX -> "Mixing all 27 tricks every ${autoInterval().toInt()}s!"
+            AutoMode.OFF -> "Manual mode — pick tricks anytime"
+        }
+        banner(autoMode.label, sub, 0.45f, 1f, 0.8f, 1.3f)
     }
 
     /** Switches to the next category (Mirrors -> Time Warp -> Emoji Faces -> Wild Lenses). */
@@ -342,8 +394,9 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
 
     fun prevBox() = floatArrayOf(0.025f, 0.43f, 0.21f, 0.57f)
     fun nextBox() = floatArrayOf(aspect - 0.21f, 0.43f, aspect - 0.025f, 0.57f)
-    fun actionBox() = floatArrayOf(aspect / 2f - 0.27f, 0.022f, aspect / 2f - 0.015f, 0.112f)
-    fun shuffleBox() = floatArrayOf(aspect / 2f + 0.015f, 0.022f, aspect / 2f + 0.26f, 0.112f)
+    fun actionBox() = floatArrayOf(aspect / 2f - 0.41f, 0.022f, aspect / 2f - 0.155f, 0.112f)
+    fun autoBox() = floatArrayOf(aspect / 2f - 0.135f, 0.022f, aspect / 2f + 0.135f, 0.112f)
+    fun shuffleBox() = floatArrayOf(aspect / 2f + 0.155f, 0.022f, aspect / 2f + 0.41f, 0.112f)
     fun categoryBox() = floatArrayOf(aspect - 0.34f, 0.875f, aspect - 0.025f, 0.965f)
     fun playHomeBox() = floatArrayOf(0.03f, 0.875f, 0.23f, 0.965f)
 
@@ -399,7 +452,9 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
                     }
                 } else {
                     scanHoldTimer -= dt
-                    if (scanHoldTimer <= 0f) startScan()
+                    if (scanHoldTimer <= 0f) {
+                        if (autoMode != AutoMode.OFF) stepAutoEffect() else startScan()
+                    }
                 }
             }
             activeEffect == Effect.GHOST_TRAIL && !manualFreeze -> {
@@ -413,12 +468,20 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
             }
         }
 
-        // 2. Spawn playful stickers when waving hands in Emoji Faces mode.
+        // 2. Hands-free Auto-Cycle timer (pauses cleanly during manual freeze or Time-Warp scans).
+        if (autoMode != AutoMode.OFF && activeEffect.category != Category.TIME_WARP && !manualFreeze) {
+            autoTimer += dt
+            if (autoTimer >= autoInterval()) {
+                stepAutoEffect()
+            }
+        }
+
+        // 3. Spawn playful stickers when waving hands in Emoji Faces mode.
         if (activeEffect.category == Category.EMOJI && !manualFreeze) {
             checkHandWaveStickers()
         }
 
-        // 3. Hands-free + tap play controls (disabled while holding X-arms exit gesture).
+        // 4. Hands-free + tap play controls (disabled while holding X-arms exit gesture).
         val allowHover = exitProgress < 0.05f
         fun checkBtn(box: FloatArray, btn: HoverButton): Boolean {
             val inside = allowHover && cursorIn(box[0], box[1], box[2], box[3])
@@ -437,6 +500,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         if (checkBtn(nextBox(), nextBtn)) stepEffect(1)
         if (checkBtn(categoryBox(), categoryBtn)) cycleCategory()
         if (checkBtn(actionBox(), actionBtn)) toggleManualFreeze()
+        if (checkBtn(autoBox(), autoBtn)) toggleAutoMode()
         if (checkBtn(shuffleBox(), shuffleBtn)) pickRandomEffect()
     }
 
@@ -726,26 +790,45 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         drawControlPill(prevBox(), "< Prev", prevBtn.progress, 0.12f, 0.22f, 0.42f, 0.036f)
         drawControlPill(nextBox(), "Next >", nextBtn.progress, 0.12f, 0.22f, 0.42f, 0.036f)
 
-        // Bottom-center Active Effect Title & Tip pill (auto-sized, sits above Freeze/Random so top face/crown area is unobstructed).
+        // Bottom-center Active Effect Title & Tip pill (auto-sized, sits above Freeze/Auto/Random so top face/crown area is unobstructed).
         val list = effectsFor(activeEffect.category)
         val idx = list.indexOf(activeEffect) + 1
-        val titleStr = "${activeEffect.title}  ($idx/${list.size})"
+        val titleStr = if (autoMode == AutoMode.ALL_MIX) {
+            val allIdx = Effect.entries.indexOf(activeEffect) + 1
+            "${activeEffect.title}  ($allIdx/${Effect.entries.size})"
+        } else {
+            "${activeEffect.title}  ($idx/${list.size})"
+        }
+        val autoActive = autoMode != AutoMode.OFF && activeEffect.category != Category.TIME_WARP && !manualFreeze
+        val secsLeft = ((autoInterval() - autoTimer).coerceAtLeast(0f).toInt() + 1)
         val sub = when {
             activeEffect.category == Category.TIME_WARP && scanState == ScanState.SCANNING ->
                 "Scanning ${(scanProgress * 100).toInt()}% · ${activeEffect.tip}"
             activeEffect.category == Category.TIME_WARP && scanState == ScanState.FROZEN ->
-                "FROZEN! Next scan in ${scanHoldTimer.toInt() + 1}s..."
+                if (autoMode != AutoMode.OFF) "FROZEN! Next trick in ${scanHoldTimer.toInt() + 1}s..."
+                else "FROZEN! Next scan in ${scanHoldTimer.toInt() + 1}s..."
             manualFreeze -> "SNAPSHOT FROZEN! Hover Live! to unfreeze"
+            autoActive -> "Next in ${secsLeft}s · ${activeEffect.tip}"
             else -> activeEffect.tip
         }
         val titleH = 0.038f
         val subH = 0.025f
-        val pillW = (maxOf(labelWidth(titleStr, titleH), labelWidth(sub, subH)) + 0.1f).coerceIn(0.62f, aspect - 0.16f)
-        panel(cx, 0.175f, pillW, 0.095f, 0.024f, 0.06f, 0.08f, 0.16f, 0.78f, rim = 0.82f)
-        label(titleStr, cx, 0.196f, titleH, 1f, 0.92f, 0.35f)
-        label(sub, cx, 0.152f, subH, 0.88f, 0.95f, 1f)
+        val pillW = (maxOf(labelWidth(titleStr, titleH), labelWidth(sub, subH)) + 0.1f).coerceIn(0.64f, aspect - 0.16f)
+        panel(cx, 0.178f, pillW, 0.10f, 0.024f, 0.06f, 0.08f, 0.16f, 0.80f, rim = 0.84f)
+        label(titleStr, cx, 0.200f, titleH, 1f, 0.92f, 0.35f)
+        label(sub, cx, 0.158f, subH, 0.88f, 0.95f, 1f)
+        // Smooth glowing Auto-Cycle countdown strip inside the bottom edge of the title pill!
+        if (autoActive) {
+            val frac = (autoTimer / autoInterval()).coerceIn(0f, 1f)
+            val barW = pillW - 0.08f
+            val bx0 = cx - barW * 0.5f
+            val by = 0.135f
+            capsule(bx0, by, bx0 + barW, by, 0.003f, 0.5f, 0.6f, 0.8f, 0.25f)
+            val (cr, cg, cb) = if (autoMode == AutoMode.ALL_MIX) Triple(0.85f, 0.45f, 1f) else Triple(0.32f, 0.96f, 0.68f)
+            if (frac > 0.01f) capsule(bx0, by, bx0 + barW * frac, by, 0.0038f, cr, cg, cb, 0.95f)
+        }
 
-        // Bottom-center Freeze / Scan Again + Random Shuffle pills.
+        // Bottom-center Freeze / Scan Again + Auto-Cycle + Random Shuffle pills.
         val actText = when {
             activeEffect.category == Category.TIME_WARP -> "Scan Again"
             manualFreeze -> "Live!"
@@ -756,8 +839,14 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
             manualFreeze -> Triple(0.2f, 0.62f, 0.35f)
             else -> Triple(0.72f, 0.22f, 0.45f)
         }
-        drawControlPill(actionBox(), actText, actionBtn.progress, ar, ag, ab, 0.033f)
-        drawControlPill(shuffleBox(), "Random!", shuffleBtn.progress, 0.55f, 0.35f, 0.12f, 0.033f)
+        val (aur, aug, aub) = when (autoMode) {
+            AutoMode.CATEGORY -> Triple(0.14f, 0.54f, 0.36f)
+            AutoMode.ALL_MIX -> Triple(0.48f, 0.22f, 0.68f)
+            AutoMode.OFF -> Triple(0.14f, 0.18f, 0.30f)
+        }
+        drawControlPill(actionBox(), actText, actionBtn.progress, ar, ag, ab, 0.031f)
+        drawControlPill(autoBox(), autoMode.label, autoBtn.progress, aur, aug, aub, 0.031f)
+        drawControlPill(shuffleBox(), "Random!", shuffleBtn.progress, 0.55f, 0.35f, 0.12f, 0.031f)
     }
 
     private fun drawControlPill(

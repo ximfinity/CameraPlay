@@ -37,6 +37,8 @@ class GameEngine(
     private val images: CameraImageSource = CameraImageSource { null },
     /** Start on the home screen (false: straight into the first game, for tests). */
     startAtHome: Boolean = true,
+    /** Optional live room-audio beat & tempo detector (used by Dance Party My Music mode). */
+    private val audioBeat: com.openplay.audio.AudioBeatSource = com.openplay.audio.AudioBeatSource.None,
 ) {
     val games: List<CameraGame> = listOf(
         BaseballGame(settings, scores),
@@ -208,6 +210,7 @@ class GameEngine(
         input.coach.update(input.pose, frame.dt)
         input.cameraImage = images.latest()
         input.cameraActive = input.cameraImage != null || lastPoseNanos != 0L
+        input.audioBeat = audioBeat.latest(now)
 
         val down = touches.poll(touch)
         input.taps = touch[3].toInt()

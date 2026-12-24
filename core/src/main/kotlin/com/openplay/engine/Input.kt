@@ -71,4 +71,7 @@ class PlayerInput {
     /** True once any camera pose or picture has arrived (the camera is working). */
     var cameraActive = false
         internal set
+    /** Live room-audio beat & tempo metrics (active in Dance Party My Music / Spotify mode). */
+    var audioBeat: com.openplay.audio.AudioBeatState = com.openplay.audio.AudioBeatState()
+        internal set
 }
