@@ -4,8 +4,8 @@ plugins {
 }
 
 // Release CI can pass -PappVersionName / -PappVersionCode.
-val appVersionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.0.0"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 100
 
 android {
     namespace = "com.openplay"
