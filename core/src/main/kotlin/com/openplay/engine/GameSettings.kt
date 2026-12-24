@@ -28,6 +28,8 @@ class GameSettings {
     @Volatile var onGameChanged: ((String) -> Unit)? = null
     /** Called when Dance Party starts or stops active play so Android can play/stop a picked local music file. */
     @Volatile var onDancePlayback: ((playing: Boolean, customMode: Boolean) -> Unit)? = null
+    /** Called when a camera-mirror game enters/leaves so Android can provide higher-resolution RGBA camera frames. */
+    @Volatile var onCameraModeChanged: ((highRes: Boolean) -> Unit)? = null
     private val perGame = java.util.concurrent.ConcurrentHashMap<String, GameOptions>()
 
     /** The settings of the game with this id. */

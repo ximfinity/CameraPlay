@@ -121,6 +121,14 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         if (newBest) pendingFanfare = 0.5f else frame.sound.play(Sfx.BEEP, 0.8f)
     }
 
+    /** Saves [score] as the new best immediately (used by open-ended sandbox games). */
+    protected fun recordBest() {
+        if (score > best) {
+            best = score
+            scores.saveBest(scoreKey(), difficulty, score)
+        }
+    }
+
     // --- Helpers --------------------------------------------------------------------------------
 
     protected fun addScore(points: Int, x: Float, y: Float, r: Float = 1f, g: Float = 0.95f, b: Float = 0.4f) {
@@ -720,4 +728,6 @@ object Shapes {
     const val DOME = 33
     /** Curved smile arc; p1 = thickness, p2 = curvature (+ = smile). */
     const val SMILE = 34
+    /** Glossy heart for Heart Eyes emoji and fun stickers. */
+    const val HEART = 35
 }

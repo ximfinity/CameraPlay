@@ -43,6 +43,9 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
     /** Also make a small colour picture of each frame for the on-screen camera window. */
     @Volatile var thumbnails = true
 
+    /** Full-screen mirror mode: always capture RGBA frames at higher resolution for Silly Mirrors. */
+    @Volatile var highRes = false
+
     @Volatile var lastInferenceMs = 0L
         private set
     @Volatile var posesPerSecond = 0f
@@ -66,7 +69,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
         return if (nowNanos - p.timestampNanos > STALE_NANOS) null else p
     }
 
-    override fun latest(): CameraImage? = if (thumbnails) latestImage.get() else null
+    override fun latest(): CameraImage? = if (thumbnails || highRes) latestImage.get() else null
 
     fun start(scope: CoroutineScope) {
         if (job?.isActive == true) return
@@ -113,7 +116,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
         val input = InputImage.fromMediaImage(media, rotation)
         val w = (if (rotation % 180 == 0) proxy.width else proxy.height).toFloat()
         val h = (if (rotation % 180 == 0) proxy.height else proxy.width).toFloat()
-        if (thumbnails) latestImage.set(thumbnail(proxy, rotation, frame.arrivedNanos))
+        if (thumbnails || highRes) latestImage.set(thumbnail(proxy, rotation, frame.arrivedNanos, if (highRes) HIGH_RES_WIDTH else THUMB_WIDTH))
         val started = SystemClock.elapsedRealtime()
         val pose = detector.process(input).await()
         lastInferenceMs = SystemClock.elapsedRealtime() - started
@@ -129,15 +132,15 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
     }
 
     /**
-     * Shrinks the YUV frame to a [THUMB_WIDTH]-pixel-wide upright RGBA picture, mirrored like
-     * the pose, by point sampling: a few thousand pixels, well under a millisecond.
+     * Shrinks the YUV frame to a [targetWidth]-pixel-wide upright RGBA picture, mirrored like
+     * the pose, by point sampling.
      */
-    private fun thumbnail(proxy: ImageProxy, rotation: Int, nanos: Long): CameraImage {
+    private fun thumbnail(proxy: ImageProxy, rotation: Int, nanos: Long, targetWidth: Int): CameraImage {
         val sw = proxy.width
         val sh = proxy.height
         val uprightW = if (rotation % 180 == 0) sw else sh
         val uprightH = if (rotation % 180 == 0) sh else sw
-        val ow = THUMB_WIDTH
+        val ow = minOf(targetWidth, uprightW).coerceAtLeast(1)
         val oh = (ow * uprightH / uprightW).coerceAtLeast(1)
         val out = ByteArray(ow * oh * 4)
         val yP = proxy.planes[0]
@@ -200,6 +203,7 @@ class PosePipeline : ImageAnalysis.Analyzer, PoseSource, CameraImageSource {
         const val STALE_NANOS = 500_000_000L
         const val FRAME_DELAY_NANOS = 30_000_000L
         const val THUMB_WIDTH = 192
+        const val HIGH_RES_WIDTH = 480
 
         /** ML Kit landmark for each [Joint], in [Joint] order. */
         val LANDMARKS = intArrayOf(

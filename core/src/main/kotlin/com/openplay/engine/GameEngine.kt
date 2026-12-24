@@ -10,6 +10,7 @@ import com.openplay.games.dance.DanceGame
 import com.openplay.games.fruit.FruitGame
 import com.openplay.games.golf.GolfGame
 import com.openplay.games.hoops.HoopsGame
+import com.openplay.games.mirror.MirrorGame
 import com.openplay.games.temple.TempleGame
 import com.openplay.gl.GLES30
 import com.openplay.gl.GlResources
@@ -45,6 +46,7 @@ class GameEngine(
         FruitGame(settings, scores),
         GolfGame(settings, scores),
         DanceGame(settings, scores),
+        MirrorGame(settings, scores),
     )
     /** The menu of games, driven by a raised hand. */
     val home = HomeScreen(settings, games)

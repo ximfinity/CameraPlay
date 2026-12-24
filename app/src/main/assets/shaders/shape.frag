@@ -232,6 +232,19 @@ void main() {
         float cy = curve * (cx * cx / (0.82 * 0.82) - 0.6);
         float d = length(p - vec2(cx, cy)) - thick;
         a = fillD(d);
+    } else if (type == 35) {    // heart shape for Heart Eyes emoji and silly stickers
+        vec2 q = vec2(abs(p.x), p.y * 0.95 + 0.55) * 0.68;
+        float d;
+        if (q.y + q.x > 1.0) {
+            d = length(q - vec2(0.25, 0.75)) - 0.35355;
+        } else {
+            float m = 0.5 * max(q.x + q.y, 0.0);
+            d = min(dot(q - vec2(0.0, 1.0), q - vec2(0.0, 1.0)), dot(q - vec2(m), q - vec2(m)));
+            d = sqrt(d) * sign(q.x - q.y);
+        }
+        a = fillD(d);
+        float hl = exp(-dot(p - vec2(-0.28, 0.25), p - vec2(-0.28, 0.25)) * 12.0);
+        col = col * (0.82 + 0.22 * (1.0 - r)) + vec3(1.0) * hl * 0.35;
     }
 
     a *= vColor.a;

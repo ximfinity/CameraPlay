@@ -51,7 +51,7 @@ class Harness(
             sound,
             { now -> if (useExplorer) explorer.latest(now) else bot.latest(now) },
             TouchInput(), settings, ScoreStore.InMemory(),
-            { if (useExplorer) null else bot.latest() },
+            { if (useExplorer) explorer.latest() else bot.latest() },
             startAtHome = gameId == null,
         )
         engine.onSurfaceCreated { name -> File(SHADERS, name).readText() }
@@ -90,7 +90,7 @@ class Harness(
         /** Seed for the games' random numbers in tests. */
         const val SEED = 20261222L
         /** Every game, so a difficulty given to the harness applies to all of them. */
-        val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf", "dance")
+        val GAME_IDS = listOf("baseball", "temple", "bubbles", "hoops", "fruit", "golf", "dance", "mirror")
         /** The shaders ship as Android assets; tests read the same files. */
         val SHADERS = File("../app/src/main/assets/shaders")
     }

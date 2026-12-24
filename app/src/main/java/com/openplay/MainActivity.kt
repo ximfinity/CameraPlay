@@ -104,6 +104,7 @@ class MainActivity : AppCompatActivity() {
                 syncCustomMusic()
             }
         }
+        settings.onCameraModeChanged = { highRes -> poses.highRes = highRes }
         poses.mirror = prefs.mirror
         poses.thumbnails = settings.showCameraWindow
         sound.enabled = prefs.sound

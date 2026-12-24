@@ -195,6 +195,18 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
                 capsule(x + s * 0.71f, y - s * 0.35f - bob, x + s * 0.71f, y + s * 0.15f - bob, s * 0.045f, 1f, 0.88f, 0.35f)
                 capsule(x - s * 0.55f, y + s * 0.05f + bob, x + s * 0.71f, y + s * 0.15f - bob, s * 0.05f, 1f, 0.6f, 0.9f)
             }
+            "mirror" -> {
+                // Golden carnival funhouse mirror + laughing smiley + glowing time-warp laser line.
+                shape(Shapes.GLOW, x, y, s * 1.35f, 0.3f, 0.9f, 1f, 0.4f)
+                panel(x, y, s * 1.25f, s * 1.65f, s * 0.25f, 0.98f, 0.78f, 0.22f, 1f, rim = 1f)
+                panel(x, y, s * 0.96f, s * 1.35f, s * 0.18f, 0.65f, 0.88f, 1f, 0.95f)
+                shape(Shapes.DISC, x, y + s * 0.05f, s * 0.36f, 1f, 0.86f, 0.22f)
+                shape(Shapes.DISC, x - s * 0.12f, y + s * 0.14f, s * 0.06f, 0.1f, 0.1f, 0.15f)
+                shape(Shapes.DISC, x + s * 0.12f, y + s * 0.14f, s * 0.06f, 0.1f, 0.1f, 0.15f)
+                shape(Shapes.SMILE, x, y - s * 0.05f, s * 0.18f, 0.35f, 0.12f, 0.1f, p1 = 0.2f, p2 = 0.7f)
+                val scanY = y + sin(t * 2.5f) * s * 0.55f
+                capsule(x - s * 0.62f, scanY, x + s * 0.62f, scanY, s * 0.045f, 0.2f, 0.95f, 1f, 0.95f, Shapes.GLOW_CAPSULE)
+            }
         }
     }
 
@@ -222,7 +234,7 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
         private val TILE_COLORS = listOf(
             floatArrayOf(0.3f, 0.75f, 0.4f), floatArrayOf(0.95f, 0.6f, 0.2f), floatArrayOf(0.35f, 0.6f, 1f),
             floatArrayOf(0.95f, 0.45f, 0.2f), floatArrayOf(0.9f, 0.35f, 0.6f), floatArrayOf(0.35f, 0.75f, 0.55f),
-            floatArrayOf(0.68f, 0.32f, 0.95f),
+            floatArrayOf(0.68f, 0.32f, 0.95f), floatArrayOf(0.18f, 0.72f, 0.88f),
         )
     }
 }

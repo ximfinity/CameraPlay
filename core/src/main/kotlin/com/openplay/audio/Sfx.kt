@@ -22,7 +22,11 @@ enum class Sfx(val loud: Boolean = false) {
     /** Dance snare/handclap. */
     CLAP,
     /** Crisp dance hi-hat tick. */
-    HIHAT;
+    HIHAT,
+    /** Mechanical camera shutter click-clack for freeze snaps and scans. */
+    SHUTTER,
+    /** Silly cartoon spring boing when switching funhouse mirrors. */
+    BOING;
 
     internal fun voices(gain: Float, pan: Float, rng: Random): List<Voice> {
         val seed = rng.nextInt()
@@ -51,6 +55,15 @@ enum class Sfx(val loud: Boolean = false) {
             )
             HIHAT -> listOf(
                 NoiseVoice(0.045f, 0.0005f, 9000f, 6000f, gain * 0.3f, pan, highpass = true, seed = seed),
+            )
+            SHUTTER -> listOf(
+                NoiseVoice(0.03f, 0.0005f, 6500f, 2200f, gain * 0.7f, pan, highpass = true, seed = seed),
+                ToneVoice(1450f, 880f, 0.025f, 0.0005f, Wave.TRIANGLE, gain * 0.28f, pan),
+                ToneVoice(1180f, 620f, 0.03f, 0.0005f, Wave.TRIANGLE, gain * 0.24f, pan, ms(0.055f)),
+            )
+            BOING -> listOf(
+                ToneVoice(210f, 540f, 0.22f, 0.003f, Wave.SINE, gain * 0.5f, pan),
+                ToneVoice(420f, 320f, 0.18f, 0.005f, Wave.TRIANGLE, gain * 0.22f, pan, ms(0.08f)),
             )
             SWOOSH -> listOf(NoiseVoice(0.28f, 0.08f, 600f, 3200f, gain * 0.45f, pan, highpass = true, seed = seed))
             MITT -> listOf(

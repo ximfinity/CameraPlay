@@ -40,6 +40,19 @@ or **My Music** right on the start screen — in **My Music** mode, pick a local
 Settings or leave it empty to play **Spotify / YouTube Music** in the background while the coach
 grooves visually to the beat. Tempo and move variety scale across Rookie, All-Star, and Pro.
 
+## Silly Mirrors
+
+A full-screen hands-free funhouse mirror, freeze-frame Time-Warp Scan studio, Emoji Face booth, and
+wild camera lens playground with **27 interactive camera tricks** across 4 modes:
+
+- **Mirrors** — Giant Head, Tiny Face (tracked live to your face), Wiggly Wave, Swirl Vortex, Tall & Skinny, Wide & Squishy, Twin Mirror, and 6-way Kaleidoscope.
+- **Time Warp** — Freeze-frame laser pan scans in **Vertical ↓**, **Horizontal →**, **Diagonal ↘**, **Flip Diagonal ↙**, and **Radial ◎** sweeps with a Polaroid freeze reveal.
+- **Emoji Faces** — Live face-tracked cartoon masks (**Laughing Cry**, **Cool Shades**, **Heart Eyes**, **Silly Clown**, **Space Alien**, **Robo Bot**, and **Royal Kitty** crown + ears) plus hand-wave floating stickers!
+- **Wild Lenses** — **Quad Clone** (2×2 Pop-Art Warhol grid), **Heat Vision** (thermal infrared), **8-Bit Pixel**, **Comic Hero**, **Neon X-Ray**, **Ghost Trail** (rainbow motion echo), and **Upside-Down World**.
+
+Hover your hand over **< Prev**, **Next >**, **Freeze! / Scan Again**, **Mode**, or **Random!**
+(or tap on the phone) to switch tricks anytime, and cross arms in an X to go Home.
+
 ## Temple Quest
 
 A jungle adventure in four challenges, each against the clock. Finish one in time to win its gem

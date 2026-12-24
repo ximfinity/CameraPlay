@@ -202,9 +202,36 @@ class RenderFramesTest {
         derby.capture("40_baseball_derby")
         derby.gl.write(File(out, "derby.json"), derby.width, derby.height)
 
-        // The home screen with all seven games.
+        // Silly Mirrors & Cameras: title screen, Giant Head, Diagonal Time-Warp Scan, Emoji Face, and Quad Clone!
+        val hm = Harness(Difficulty.ALL_STAR, gameId = "mirror")
+        hm.explorer.renderCameraImage = true
+        val mirror = hm.engine.game as com.openplay.games.mirror.MirrorGame
+        hm.explorer.script = { handsDown() }
+        hm.runSeconds(1.5f)
+        hm.capture("41_mirror_title")
+        hm.explorer.script = { if (mirror.phase == CameraGame.Phase.PLAYING) handsDown() else handsUp() }
+        hm.runUntil(10f) { mirror.phase == CameraGame.Phase.PLAYING }
+        hm.runSeconds(0.5f)
+        hm.capture("42_mirror_giant_head")
+        mirror.selectEffect(com.openplay.games.mirror.MirrorGame.Effect.SCAN_DIAG_DR, playSound = false)
+        hm.explorer.script = { t -> shiftX = kotlin.math.sin(t * 2.2f) * 0.16f; handsDown() }
+        hm.runSeconds(2.4f)
+        hm.capture("43_mirror_time_warp")
+        hm.explorer.script = { shiftX = 0f; handsDown() }
+        mirror.selectEffect(com.openplay.games.mirror.MirrorGame.Effect.EMOJI_LAUGH, playSound = false)
+        hm.runSeconds(0.4f)
+        hm.capture("44_mirror_emoji_laugh")
+        mirror.selectEffect(com.openplay.games.mirror.MirrorGame.Effect.EMOJI_CROWN_CAT, playSound = false)
+        hm.runSeconds(0.4f)
+        hm.capture("45_mirror_royal_kitty")
+        mirror.selectEffect(com.openplay.games.mirror.MirrorGame.Effect.QUAD_CLONE, playSound = false)
+        hm.runSeconds(0.4f)
+        hm.capture("46_mirror_quad_clone")
+        hm.gl.write(File(out, "mirror.json"), hm.width, hm.height)
+
+        // The home screen with all eight games in a balanced 4x2 grid.
         val home = Harness(gameId = null)
-        val i = home.engine.games.indexOfFirst { it.id == "dance" }
+        val i = home.engine.games.indexOfFirst { it.id == "mirror" }
         val b = home.engine.home.tileBox(i)
         home.explorer.script = { handsDown() }
         home.runSeconds(1f)

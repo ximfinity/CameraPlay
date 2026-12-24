@@ -109,6 +109,8 @@ abstract class Screen(val id: String, val title: String, protected val settings:
     protected open val smallCameraWindow: Boolean get() = false
     /** True to show the "step back" tip above the camera window (menus show it themselves). */
     protected open val cameraTipAboveWindow: Boolean get() = true
+    /** False on full-screen camera games where the whole screen already shows the live feed. */
+    protected open val showCornerCameraWindow: Boolean get() = true
 
     // --- Helpers ---------------------------------------------------------------------------------
 
@@ -265,7 +267,7 @@ abstract class Screen(val id: String, val title: String, protected val settings:
         shapeProgram.use()
         shapes.drawRange(drawn, shapes.count - drawn)
         for (l in labels) drawLabel(l)
-        if (settings.showCameraWindow && frame.input.cameraActive) drawCameraWindow()
+        if (showCornerCameraWindow && settings.showCameraWindow && frame.input.cameraActive) drawCameraWindow()
         if (showCursor) drawCursor()
         shapeProgram.use()
         overlay.draw()
