@@ -246,10 +246,15 @@ class MainActivity : AppCompatActivity() {
     private fun bindControls() = with(binding) {
         menuButton.setOnClickListener { togglePanel() }
         closeButton.setOnClickListener { togglePanel() }
+        backHomeButton.setOnClickListener {
+            renderer.engine.requestHome()
+            togglePanel()
+        }
         castButton.setOnClickListener { onCastClicked() }
         versionText.text = getString(R.string.version_label, BuildConfig.VERSION_NAME)
 
-        // Game settings: pick a game, then change its own difficulty and options.
+        // Game settings: when opened from Home, pick any game to configure; when opened inside a game,
+        // focus directly on that game's relevant options.
         for (g in renderer.engine.games) {
             val chip = (layoutInflater.inflate(R.layout.item_game_chip, gameGroup, false) as com.google.android.material.chip.Chip).apply {
                 id = View.generateViewId()
@@ -261,6 +266,20 @@ class MainActivity : AppCompatActivity() {
         gameGroup.setOnCheckedStateChangeListener { group, ids ->
             val chip = ids.firstOrNull()?.let { group.findViewById<View>(it) } ?: return@setOnCheckedStateChangeListener
             showGameSettings(chip.tag as String)
+        }
+        modeGroup.setOnCheckedStateChangeListener { group, ids ->
+            val id = panelGame ?: return@setOnCheckedStateChangeListener
+            val chip = ids.firstOrNull()?.let { group.findViewById<View>(it) } ?: return@setOnCheckedStateChangeListener
+            val modeId = chip.tag as? String ?: return@setOnCheckedStateChangeListener
+            settings.of(id).mode = modeId
+            prefs.saveGame(settings, id)
+        }
+        optionGroup.setOnCheckedStateChangeListener { group, ids ->
+            val id = panelGame ?: return@setOnCheckedStateChangeListener
+            val chip = ids.firstOrNull()?.let { group.findViewById<View>(it) } ?: return@setOnCheckedStateChangeListener
+            val optId = chip.tag as? String ?: return@setOnCheckedStateChangeListener
+            settings.of(id).option = optId
+            prefs.saveGame(settings, id)
         }
         difficultyGroup.setOnCheckedStateChangeListener { _, ids ->
             val id = panelGame ?: return@setOnCheckedStateChangeListener
@@ -338,22 +357,80 @@ class MainActivity : AppCompatActivity() {
         showGameSettings(id)
     }
 
-    /** Fills the game settings controls with [id]'s own settings. */
+    /** Fills the game settings controls with only the options relevant to [id]. */
     private fun showGameSettings(id: String) = with(binding) {
         panelGame = null // don't save while the controls are being filled in
+        val inGame = !renderer.engine.atHome
         val g = renderer.engine.games.first { it.id == id }
         val o = settings.of(id)
-        when (o.difficulty) {
-            Difficulty.ROOKIE -> rookieChip
-            Difficulty.ALL_STAR -> allStarChip
-            Difficulty.PRO -> proChip
-        }.isChecked = true
+
+        panelTitle.text = if (inGame) g.title else getString(R.string.app_name)
+        backHomeButton.visibility = if (inGame) View.VISIBLE else View.GONE
+        gamePickerSection.visibility = if (inGame) View.GONE else View.VISIBLE
+
+        // Primary mode / category / track chips relevant to this game.
+        modeGroup.removeAllViews()
+        if (g.startModes.isNotEmpty()) {
+            modeSection.visibility = View.VISIBLE
+            modeSectionTitle.text = g.modeSectionLabel
+            val activeMode = g.selectedModeId
+            for (m in g.startModes) {
+                val chip = (layoutInflater.inflate(R.layout.item_game_chip, modeGroup, false) as com.google.android.material.chip.Chip).apply {
+                    this.id = View.generateViewId()
+                    text = m.label
+                    tag = m.id
+                    isChecked = m.id == activeMode
+                }
+                modeGroup.addView(chip)
+            }
+        } else {
+            modeSection.visibility = View.GONE
+        }
+
+        // Secondary game-specific options (e.g., Auto-cycle for Silly Mirrors).
+        optionGroup.removeAllViews()
+        if (g.startOptions.isNotEmpty()) {
+            optionSection.visibility = View.VISIBLE
+            optionSectionTitle.text = g.optionSectionLabel
+            val activeOpt = g.selectedOptionId
+            for (opt in g.startOptions) {
+                val chip = (layoutInflater.inflate(R.layout.item_game_chip, optionGroup, false) as com.google.android.material.chip.Chip).apply {
+                    this.id = View.generateViewId()
+                    text = opt.label
+                    tag = opt.id
+                    isChecked = opt.id == activeOpt
+                }
+                optionGroup.addView(chip)
+            }
+        } else {
+            optionSection.visibility = View.GONE
+        }
+
+        // Difficulty levels (hidden completely for sandbox modes like Silly Mirrors).
+        difficultySection.visibility = if (g.offersDifficulty) View.VISIBLE else View.GONE
+        if (g.offersDifficulty) {
+            when (o.difficulty) {
+                Difficulty.ROOKIE -> rookieChip
+                Difficulty.ALL_STAR -> allStarChip
+                Difficulty.PRO -> proChip
+            }.isChecked = true
+            if (g.difficultyHelp.isNotEmpty()) {
+                difficultyHelpText.text = g.difficultyHelp
+                difficultyHelpText.visibility = View.VISIBLE
+            } else {
+                difficultyHelpText.visibility = View.GONE
+            }
+        }
+
         twoPlayerSwitch.visibility = if (g.offersTwoPlayers) View.VISIBLE else View.GONE
         twoPlayerSwitch.isChecked = o.players == 2
         leftHandedSwitch.visibility = if (g.offersHandedness) View.VISIBLE else View.GONE
         leftHandedSwitch.isChecked = o.leftHanded
         danceMusicSection.visibility = if (id == "dance") View.VISIBLE else View.GONE
         if (id == "dance") updateCustomSongUi()
+
+        // Hide the corner skeleton preview toggle while in full-screen camera games (Silly Mirrors).
+        cameraWindowSwitch.visibility = if (inGame && !g.offersCameraWindowSetting) View.GONE else View.VISIBLE
         panelGame = id
     }
 
@@ -459,6 +536,7 @@ class MainActivity : AppCompatActivity() {
             selectPanelGame(renderer.engine.game.id)
             updateStatus()
             updateCastButton()
+            panel.scrollTo(0, 0)
         }
     }
 

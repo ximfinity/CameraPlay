@@ -16,6 +16,8 @@ class GameOptions {
     @Volatile var leftHanded = false
     /** Per-game mode or music track id (e.g. "classic"/"derby"/"targets"/"streak" or "disco"/"custom"). */
     @Volatile var mode = ""
+    /** Optional secondary per-game setting id (e.g. Silly Mirrors auto-cycle mode: "category"/"mix"/"off"). */
+    @Volatile var option = ""
 }
 
 /** Settings the phone's control panel (and on-screen pills) change while a game runs. Each game keeps its own [of]. */

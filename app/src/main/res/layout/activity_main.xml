@@ -67,6 +67,7 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/panelTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -83,61 +84,121 @@
                     android:text="@string/close" />
             </LinearLayout>
 
-            <TextView style="@style/PanelSection" android:text="@string/section_tv" />
-
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/castButton"
+                android:id="@+id/backHomeButton"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/cast" />
+                android:layout_marginTop="8dp"
+                android:text="@string/back_to_home"
+                android:visibility="gone" />
 
-            <TextView
-                style="@style/PanelBody"
-                android:text="@string/cast_help" />
-
-            <TextView style="@style/PanelSection" android:text="@string/section_games" />
-
-            <TextView
-                style="@style/PanelBody"
-                android:text="@string/games_help" />
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/gameGroup"
+            <!-- Shown on the Home screen so a parent can configure any game before starting. -->
+            <LinearLayout
+                android:id="@+id/gamePickerSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleSelection="true" />
+                android:orientation="vertical">
 
-            <TextView style="@style/PanelSection" android:text="@string/section_difficulty" />
+                <TextView style="@style/PanelSection" android:text="@string/section_games" />
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/difficultyGroup"
+                <TextView
+                    style="@style/PanelBody"
+                    android:text="@string/games_help" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/gameGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true" />
+            </LinearLayout>
+
+            <!-- Dynamic primary mode/category/track chips for the selected game. -->
+            <LinearLayout
+                android:id="@+id/modeSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleSelection="true">
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/rookieChip"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/rookie" />
+                <TextView
+                    android:id="@+id/modeSectionTitle"
+                    style="@style/PanelSection"
+                    android:text="Mode" />
 
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/allStarChip"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/modeGroup"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/all_star" />
+                    app:selectionRequired="true"
+                    app:singleSelection="true" />
+            </LinearLayout>
 
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/proChip"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
+            <!-- Dynamic secondary option chips (e.g., Auto-cycle for Silly Mirrors). -->
+            <LinearLayout
+                android:id="@+id/optionSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/optionSectionTitle"
+                    style="@style/PanelSection"
+                    android:text="Options" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/optionGroup"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/pro" />
-            </com.google.android.material.chip.ChipGroup>
+                    app:selectionRequired="true"
+                    app:singleSelection="true" />
+            </LinearLayout>
+
+            <!-- Difficulty chips + game-specific explanation (hidden for games without levels like Silly Mirrors). -->
+            <LinearLayout
+                android:id="@+id/difficultySection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView style="@style/PanelSection" android:text="@string/section_difficulty" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/difficultyGroup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/rookieChip"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/rookie" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/allStarChip"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/all_star" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/proChip"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/pro" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <TextView
+                    android:id="@+id/difficultyHelpText"
+                    style="@style/PanelBody"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/twoPlayerSwitch"
@@ -233,6 +294,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/sound" />
+
+            <TextView style="@style/PanelSection" android:text="@string/section_tv" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/castButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/cast" />
+
+            <TextView
+                style="@style/PanelBody"
+                android:text="@string/cast_help" />
 
             <TextView style="@style/PanelSection" android:text="@string/section_setup" />
 

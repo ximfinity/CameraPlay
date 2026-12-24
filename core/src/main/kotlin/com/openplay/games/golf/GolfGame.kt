@@ -23,8 +23,29 @@ import kotlin.math.sqrt
 class GolfGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("golf", "Mini Golf", settings, scores) {
 
-    override val howToPlay = "Lean left or right to aim, swing back, then swing\n" +
-        "through to putt. Further back hits it harder!"
+    enum class Mode(val id: String, val label: String, val desc: String) {
+        STANDARD(
+            "standard", "Standard",
+            "Lean left or right to aim, swing back, then swing\nthrough to putt. Further back hits it harder!",
+        ),
+        FULL_6(
+            "full6", "Full 6 Holes",
+            "Play the entire 6-hole championship course on any level!\nNavigate bumpers, doglegs, and moving gates.",
+        ),
+        QUICK_3(
+            "quick3", "Quick 3 Holes",
+            "Fast 3-hole sprint — great for quick turns!\nGo for a hole-in-one or birdie on every green.",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.STANDARD
+
+    override val modeSectionLabel = "Course"
+    override val difficultyHelp = "Tunes cup size, aim assist & max strokes per hole."
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.STANDARD) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith both hands clasped together low in front of your knees."
     override val tagline = "Putt with a pretend club"
 
@@ -69,7 +90,11 @@ class GolfGame(settings: GameSettings, scores: ScoreStore) :
     private var lastPos = FloatArray(2)
 
     val hole get() = HOLES[holeIndex]
-    private val holeCount get() = if (difficulty == Difficulty.ROOKIE) 4 else HOLES.size
+    val holeCount get() = when (mode) {
+        Mode.FULL_6 -> HOLES.size
+        Mode.QUICK_3 -> 3
+        Mode.STANDARD -> if (difficulty == Difficulty.ROOKIE) 4 else HOLES.size
+    }
     private val maxStrokes get() = if (difficulty == Difficulty.PRO) 5 else 6
     /** How strongly aim is pulled toward the cup. */
     private val aimAssist get() = when (difficulty) { Difficulty.ROOKIE -> 0.6f; Difficulty.ALL_STAR -> 0.3f; Difficulty.PRO -> 0f }

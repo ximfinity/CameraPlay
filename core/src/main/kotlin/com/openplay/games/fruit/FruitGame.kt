@@ -21,8 +21,29 @@ import kotlin.math.sin
 class FruitGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("fruit", "Fruit Chop", settings, scores) {
 
-    override val howToPlay = "Swipe your hands fast to chop the flying fruit!\n" +
-        "Chop lots in one swipe for a combo. Avoid prickly cactuses!"
+    enum class Mode(val id: String, val label: String, val desc: String) {
+        CLASSIC(
+            "classic", "Classic",
+            "Swipe your hands fast to chop the flying fruit!\nChop lots in one swipe for a combo. Avoid prickly cactuses!",
+        ),
+        ZEN(
+            "zen", "Zen (No Cactus)",
+            "Pure fruit slicing with zero cactuses — great for younger kids!\nGo wild chasing multi-fruit combos and golden fruit!",
+        ),
+        FRENZY(
+            "frenzy", "Frenzy",
+            "Rapid mega-waves packed with extra fruit and golden stars!\nWatch out for sneaky cactuses mixed into the frenzy!",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.CLASSIC
+
+    override val modeSectionLabel = "Slice mode"
+    override val difficultyHelp = "Tunes wave speed, swipe speed threshold & cactus frequency."
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.CLASSIC) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith elbows free and plenty of room to swipe fast."
     override val tagline = "Chop flying fruit with fast hands"
 
@@ -62,9 +83,9 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
     private var ouch = 0f
 
     private val gravity = 0.95f
-    private val waveEvery get() = when (difficulty) { Difficulty.ROOKIE -> 1.6f; Difficulty.ALL_STAR -> 1.25f; Difficulty.PRO -> 0.95f }
-    private val maxPerWave get() = when (difficulty) { Difficulty.ROOKIE -> 2; Difficulty.ALL_STAR -> 3; Difficulty.PRO -> 4 }
-    private val cactusChance get() = when (difficulty) { Difficulty.ROOKIE -> 0.07f; Difficulty.ALL_STAR -> 0.12f; Difficulty.PRO -> 0.17f }
+    private val waveEvery get() = when (difficulty) { Difficulty.ROOKIE -> 1.6f; Difficulty.ALL_STAR -> 1.25f; Difficulty.PRO -> 0.95f } * (if (mode == Mode.FRENZY) 0.72f else 1f)
+    private val maxPerWave get() = when (difficulty) { Difficulty.ROOKIE -> 2; Difficulty.ALL_STAR -> 3; Difficulty.PRO -> 4 } + (if (mode == Mode.FRENZY) 2 else 0)
+    private val cactusChance get() = if (mode == Mode.ZEN) 0f else when (difficulty) { Difficulty.ROOKIE -> 0.07f; Difficulty.ALL_STAR -> 0.12f; Difficulty.PRO -> 0.17f }
     /** How fast (screen heights a second) a hand must move to chop. */
     private val chopSpeed get() = when (difficulty) { Difficulty.ROOKIE -> 0.7f; Difficulty.ALL_STAR -> 0.95f; Difficulty.PRO -> 1.2f }
 
@@ -91,11 +112,12 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
 
     /** Tosses [n] things up from below the screen. */
     private fun toss(n: Int, allowCactus: Boolean = true) {
+        val goldenChance = if (mode == Mode.FRENZY) 0.11f else 0.05f
         repeat(n) {
             val k = rng.nextFloat()
             val kind = when {
                 allowCactus && k < cactusChance -> Kind.CACTUS
-                k < cactusChance + 0.05f -> Kind.GOLDEN
+                k < cactusChance + goldenChance -> Kind.GOLDEN
                 k < 0.35f -> Kind.MELON
                 k < 0.55f -> Kind.ORANGE
                 k < 0.78f -> Kind.APPLE

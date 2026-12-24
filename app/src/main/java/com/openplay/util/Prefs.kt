@@ -50,6 +50,7 @@ class Prefs(context: Context) : ScoreStore {
             o.players = p.getInt("players/$id", if (id == "baseball") p.getInt("players", 1) else 1).coerceIn(1, 2)
             o.leftHanded = p.getBoolean("leftHanded/$id", false)
             o.mode = p.getString("mode/$id", "") ?: ""
+            o.option = p.getString("option/$id", "") ?: ""
         }
     }
 
@@ -64,6 +65,7 @@ class Prefs(context: Context) : ScoreStore {
             .putInt("players/$gameId", o.players)
             .putBoolean("leftHanded/$gameId", o.leftHanded)
             .putString("mode/$gameId", o.mode)
+            .putString("option/$gameId", o.option)
             .apply()
     }
 

@@ -30,8 +30,37 @@ import kotlin.math.sin
 class TempleGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("temple", "Temple Quest", settings, scores) {
 
-    override val howToPlay = "Four jungle challenges: paddle, climb, dodge,\n" +
-        "and build the golden monkey statue to open the treasure door."
+    enum class Mode(val id: String, val label: String, val stage: Stage?, val desc: String) {
+        FULL(
+            "full", "Full Quest", null,
+            "Four jungle challenges: paddle, climb, dodge,\nand build the golden monkey statue to open the treasure door.",
+        ),
+        RIVER(
+            "river", "River", Stage.RIVER,
+            "Jungle river raft sprint!\nPull your arms down like paddles (left, right) to race past crocodiles.",
+        ),
+        CLIMB(
+            "climb", "Climb", Stage.CLIMB,
+            "Temple wall climb challenge!\nReach high to the glowing stone with the matching hand.",
+        ),
+        RUN(
+            "run", "Boulders", Stage.RUN,
+            "Torchlit Mayan boulder corridor!\nStep left or right to dodge boulders and duck under hanging logs.",
+        ),
+        IDOL(
+            "idol", "Statue", Stage.IDOL,
+            "Golden monkey shrine puzzle!\nHold your hand on each piece and stack it bottom to top on the pedestal.",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.FULL
+
+    override val modeSectionLabel = "Quest mode"
+    override val difficultyHelp = "Tunes stage timers, climbing speed & boulder pace."
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.FULL) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV, with room\nto step left or right, reach high, and duck down."
     override val tagline = "Paddle, climb, dodge, build the idol"
     override val ambience = Ambience.JUNGLE
@@ -149,7 +178,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
         }
         gems = 0
         gemWon.fill(false)
-        startStage(Stage.RIVER)
+        startStage(mode.stage ?: Stage.RIVER)
     }
 
     private fun startStage(s: Stage) {
@@ -184,7 +213,8 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
             frame.sound.play(Sfx.FANFARE, 0.7f)
             confetti(aspect / 2f, 0.6f, 70)
         } else {
-            banner("TIME'S UP!", "On to the next challenge", 1f, 0.6f, 0.3f, DONE_SECONDS)
+            val sub = if (mode.stage != null) "Try again to win the gem!" else "On to the next challenge"
+            banner("TIME'S UP!", sub, 1f, 0.6f, 0.3f, DONE_SECONDS)
             frame.sound.play(Sfx.AWW, 0.5f)
         }
     }
@@ -221,7 +251,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
                 configureBody()
                 if (stage == Stage.IDOL) door = (door + dt * 0.5f).coerceAtMost(1f)
                 if (stageTime > DONE_SECONDS + (if (stage == Stage.IDOL && gemWon[Stage.IDOL.ordinal]) 1.5f else 0f)) {
-                    val next = Stage.entries.getOrNull(stage.ordinal + 1)
+                    val next = if (mode.stage != null) null else Stage.entries.getOrNull(stage.ordinal + 1)
                     if (next != null) startStage(next) else endRound(overMessage())
                 }
             }

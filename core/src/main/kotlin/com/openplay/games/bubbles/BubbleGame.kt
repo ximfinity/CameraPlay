@@ -20,8 +20,29 @@ import kotlin.math.sin
 class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("bubbles", "Bubble Pop", settings, scores) {
 
-    override val howToPlay = "Pop the bubbles with your hands! Rainbow bubbles score\n" +
-        "more, golden stars the most. Pop quickly for a combo."
+    enum class Mode(val id: String, val label: String, val seconds: Float, val desc: String) {
+        RUSH_60(
+            "rush60", "60s Rush", ROUND_SECONDS,
+            "Pop the bubbles with your hands! Rainbow bubbles score\nmore, golden stars the most. Pop quickly for a combo.",
+        ),
+        LONG_90(
+            "long90", "90s Long", 90f,
+            "Extra-long 90-second meadow session!\nBuild giant bubble combos and chase golden stars.",
+        ),
+        CHILL(
+            "chill", "Chill Pop", 0f,
+            "Endless no-timer bubble popping — great for younger kids!\nPop at your own pace; cross arms in an X anytime to exit.",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.RUSH_60
+
+    override val modeSectionLabel = "Round mode"
+    override val difficultyHelp = "Tunes bubble float speed & how fast bubbles appear."
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.RUSH_60) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith space to stretch both arms wide and overhead."
     override val tagline = "Pop bubbles with your hands"
 
@@ -57,12 +78,12 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
         bubbles.clear()
         popDrops.clear()
         popped = 0
-        timeLeft = ROUND_SECONDS
+        timeLeft = mode.seconds
         spawnClock = 0f
         combo = 0
     }
 
-    override fun statusText() = "${timeLeft.toInt()} s"
+    override fun statusText() = if (mode == Mode.CHILL) "Chill · $popped popped" else "${timeLeft.toInt()} s"
 
     override fun updateAlways(dt: Float) {
         val body = frame.input.body
@@ -106,11 +127,13 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun updatePlaying(dt: Float) {
-        timeLeft -= dt
-        if (timeLeft <= 0f) {
-            timeLeft = 0f
-            endRound(if (popped >= 40) "$popped bubbles! Bubble champion!" else "$popped bubbles popped!")
-            return
+        if (mode != Mode.CHILL) {
+            timeLeft -= dt
+            if (timeLeft <= 0f) {
+                timeLeft = 0f
+                endRound(if (popped >= 40) "$popped bubbles! Bubble champion!" else "$popped bubbles popped!")
+                return
+            }
         }
         spawnClock -= dt
         if (spawnClock <= 0f) {
@@ -151,6 +174,7 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
         comboClock = 1.2f
         val bonus = if (combo >= 3) minOf(combo, 10) * 2 else 0
         addScore(b.kind.points + bonus, b.x, b.y + 0.05f)
+        if (mode == Mode.CHILL) recordBest()
         if (combo >= 3) floater("Combo x$combo!", b.x, b.y + 0.12f, 0.045f, 0.6f, 1f, 0.7f)
         frame.sound.play(Sfx.POP, if (b.kind == Kind.PLAIN) 0.7f else 1f, ((b.x / aspect) * 2f - 1f).coerceIn(-1f, 1f))
         // Sparkling iridescent droplet splash on every pop!

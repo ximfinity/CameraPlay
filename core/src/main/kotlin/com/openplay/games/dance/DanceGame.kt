@@ -54,6 +54,8 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
             }
             else -> "Watch the dance coach groove to ${song.label}\nand match each move before the beat finishes!"
         }
+    override val modeSectionLabel = "Music track"
+    override val difficultyHelp = "Tunes song tempo, routine length & move match accuracy."
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith your whole body in view and room to groove!"
     override val tagline = "Match moves to the music"
 

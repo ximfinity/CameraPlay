@@ -26,14 +26,26 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     protected abstract val howToPlay: String
     /** Best standing position and ready stance for this game, shown at the start of the game. */
     protected open val bestPosition: String = "Stand centered 2-3 m back, facing the TV with your whole body in view."
-    /** Optional modes (or music tracks) selectable right on the start screen. */
+    /** True if Rookie / All-Star / Pro difficulty levels apply to this game (false for sandbox modes like Silly Mirrors). */
+    open val offersDifficulty: Boolean = true
+    /** Short explanation shown in Settings describing what Difficulty changes for this specific game. */
+    open val difficultyHelp: String = ""
+    /** Heading shown in Settings above [startModes] (e.g. "Game mode", "Music track", "Camera category"). */
+    open val modeSectionLabel: String = "Mode"
+    /** Optional modes (or music tracks / categories) selectable right on the start screen and in Settings. */
     open val startModes: List<ModeOption> = emptyList()
+    /** Heading shown in Settings above [startOptions] (e.g. "Auto-cycle" for Silly Mirrors). */
+    open val optionSectionLabel: String = ""
+    /** Optional secondary choices shown in Settings (and as Row 2 on the start screen when [offersDifficulty] is false). */
+    open val startOptions: List<ModeOption> = emptyList()
     /** One line for the home screen's tile. */
     open val tagline: String = ""
     /** True if the control panel offers two players taking turns for this game. */
     open val offersTwoPlayers: Boolean = false
     /** True if the control panel offers a left-handed stance for this game. */
     open val offersHandedness: Boolean = false
+    /** True if the corner camera preview window toggle is relevant to this game (false for full-screen camera games). */
+    open val offersCameraWindowSetting: Boolean = true
 
     /** Key under which high scores are stored (can vary by mode). */
     protected open fun scoreKey(): String = id
@@ -42,6 +54,12 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         get() {
             val saved = settings.of(id).mode
             return if (startModes.any { it.id == saved }) saved else startModes.firstOrNull()?.id ?: ""
+        }
+    /** The active secondary option id, falling back to the first [startOptions] entry. */
+    val selectedOptionId: String
+        get() {
+            val saved = settings.of(id).option
+            return if (startOptions.any { it.id == saved }) saved else startOptions.firstOrNull()?.id ?: ""
         }
 
     var phase = Phase.ATTRACT
@@ -71,6 +89,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     private val homeButton = HoverButton()
     private val diffButtons = List(Difficulty.entries.size) { HoverButton(PILL_HOLD) }
     private val modeButtons = List(MAX_START_MODES) { HoverButton(PILL_HOLD) }
+    private val optionButtons = List(MAX_START_MODES) { HoverButton(PILL_HOLD) }
 
     private class Banner(val text: String, val sub: String, val r: Float, val g: Float, val b: Float, val seconds: Float, var age: Float = 0f)
     private var banner: Banner? = null
@@ -87,6 +106,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         homeButton.reset()
         diffButtons.forEach { it.reset() }
         modeButtons.forEach { it.reset() }
+        optionButtons.forEach { it.reset() }
     }
 
     override fun onHide() {
@@ -341,8 +361,20 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     /** Screen box (x0, y0, x1, y1) of mode pill [i] on the attract screen. */
     fun modeBox(i: Int): FloatArray {
         val n = startModes.size.coerceIn(1, MAX_START_MODES)
-        val gap = 0.025f
-        val w = minOf(0.32f, (aspect - 0.16f - gap * (n - 1)) / n)
+        val gap = 0.024f
+        val w = minOf(0.32f, (aspect - 0.14f - gap * (n - 1)) / n)
+        val total = n * w + (n - 1) * gap
+        val x0 = aspect / 2f - total / 2f + i * (w + gap)
+        val cy = if (offersDifficulty) MODE_Y else DIFF_Y
+        val hh = (if (offersDifficulty) MODE_H else DIFF_H) / 2f
+        return floatArrayOf(x0, cy - hh, x0 + w, cy + hh)
+    }
+
+    /** Screen box (x0, y0, x1, y1) of secondary option pill [i] (shown on Row 2 when [offersDifficulty] is false). */
+    fun optionBox(i: Int): FloatArray {
+        val n = startOptions.size.coerceIn(1, MAX_START_MODES)
+        val gap = 0.028f
+        val w = minOf(0.36f, (aspect - 0.16f - gap * (n - 1)) / n)
         val total = n * w + (n - 1) * gap
         val x0 = aspect / 2f - total / 2f + i * (w + gap)
         val cy = MODE_Y
@@ -352,11 +384,11 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
 
     /** Applies a difficulty or mode change from the control panel or start-screen pills. */
     private fun syncDifficulty() {
-        val d = settings.of(id).difficulty
+        val d = if (offersDifficulty) settings.of(id).difficulty else Difficulty.ROOKIE
         val key = scoreKey()
         val cur = d to key
         if (bestLoadedFor != cur) {
-            val diffChanged = bestLoadedFor != null && bestLoadedFor!!.first != d
+            val diffChanged = offersDifficulty && bestLoadedFor != null && bestLoadedFor!!.first != d
             bestLoadedFor = cur
             difficulty = d
             best = scores.best(key, d)
@@ -399,27 +431,29 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             if (inside) cursorProgress = homeButton.progress
         }
 
-        // Pre-game Difficulty and Mode selector pills on the attract screen (hover with hand or tap).
+        // Pre-game Difficulty, Mode, and Option selector pills on the attract screen (hover with hand or tap).
         var pillConsumedTap = false
         var hoveringPill = false
         if (phase == Phase.ATTRACT) {
             val allowHover = shownFor > 0.5f && !input.body.handsUp() && exitHold < EXIT_SHOW_DELAY
-            Difficulty.entries.forEachIndexed { i, d ->
-                val b = difficultyBox(i)
-                val inside = allowHover && cursorIn(b[0], b[1], b[2], b[3])
-                val tapped = tappedIn(b[0], b[1], b[2], b[3])
-                if (tapped) pillConsumedTap = true
-                if (inside) hoveringPill = true
-                val isSelected = settings.of(id).difficulty == d
-                if (diffButtons[i].update(inside && !isSelected, tapped, dt)) {
-                    if (!isSelected) {
-                        settings.of(id).difficulty = d
-                        settings.onGameChanged?.invoke(id)
-                        syncDifficulty()
-                        frame.sound.play(Sfx.CLICK, 0.8f)
+            if (offersDifficulty) {
+                Difficulty.entries.forEachIndexed { i, d ->
+                    val b = difficultyBox(i)
+                    val inside = allowHover && cursorIn(b[0], b[1], b[2], b[3])
+                    val tapped = tappedIn(b[0], b[1], b[2], b[3])
+                    if (tapped) pillConsumedTap = true
+                    if (inside) hoveringPill = true
+                    val isSelected = settings.of(id).difficulty == d
+                    if (diffButtons[i].update(inside && !isSelected, tapped, dt)) {
+                        if (!isSelected) {
+                            settings.of(id).difficulty = d
+                            settings.onGameChanged?.invoke(id)
+                            syncDifficulty()
+                            frame.sound.play(Sfx.CLICK, 0.8f)
+                        }
                     }
+                    if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, diffButtons[i].progress)
                 }
-                if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, diffButtons[i].progress)
             }
             val modes = startModes.take(MAX_START_MODES)
             val currentMode = selectedModeId
@@ -439,6 +473,26 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
                     }
                 }
                 if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, modeButtons[i].progress)
+            }
+            if (!offersDifficulty && startOptions.isNotEmpty()) {
+                val opts = startOptions.take(MAX_START_MODES)
+                val currentOpt = selectedOptionId
+                opts.forEachIndexed { i, opt ->
+                    val b = optionBox(i)
+                    val inside = allowHover && cursorIn(b[0], b[1], b[2], b[3])
+                    val tapped = tappedIn(b[0], b[1], b[2], b[3])
+                    if (tapped) pillConsumedTap = true
+                    if (inside) hoveringPill = true
+                    val isSelected = currentOpt == opt.id
+                    if (optionButtons[i].update(inside && !isSelected, tapped, dt)) {
+                        if (!isSelected) {
+                            settings.of(id).option = opt.id
+                            settings.onGameChanged?.invoke(id)
+                            frame.sound.play(Sfx.CLICK, 0.8f)
+                        }
+                    }
+                    if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, optionButtons[i].progress)
+                }
             }
         }
 
@@ -649,26 +703,29 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             label("Best $best", bx, 0.915f, 0.034f, 1f, 0.9f, 0.45f)
         }
 
-        // Pre-game Difficulty selector pills (hover with hand cursor or tap).
-        Difficulty.entries.forEachIndexed { i, d ->
-            val b = difficultyBox(i)
-            val px = (b[0] + b[2]) / 2f
-            val py = (b[1] + b[3]) / 2f
-            val pw = b[2] - b[0]
-            val ph = b[3] - b[1]
-            val selected = difficulty == d
-            val prog = diffButtons[i].progress
-            val (r, g, bl) = if (selected) Triple(0.18f, 0.58f, 0.36f) else Triple(0.08f, 0.12f, 0.22f)
-            panel(px, py, pw, ph, 0.022f, r, g, bl, if (selected || prog > 0f) 0.92f else 0.74f, rim = if (selected) 1f else 0.55f)
-            label("${d.label} (${d.ages.removePrefix("ages ")})", px, py, 0.03f, if (selected) 1f else 0.85f, if (selected) 1f else 0.9f, if (selected) 0.92f else 1f)
-            if (prog > 0f) capsule(b[0] + 0.02f, b[1] + 0.008f, b[0] + 0.02f + (pw - 0.04f) * prog, b[1] + 0.008f, 0.005f, 0.45f, 1f, 0.6f)
+        // Pre-game Difficulty selector pills (only for games where skill levels apply).
+        if (offersDifficulty) {
+            Difficulty.entries.forEachIndexed { i, d ->
+                val b = difficultyBox(i)
+                val px = (b[0] + b[2]) / 2f
+                val py = (b[1] + b[3]) / 2f
+                val pw = b[2] - b[0]
+                val ph = b[3] - b[1]
+                val selected = difficulty == d
+                val prog = diffButtons[i].progress
+                val (r, g, bl) = if (selected) Triple(0.18f, 0.58f, 0.36f) else Triple(0.08f, 0.12f, 0.22f)
+                panel(px, py, pw, ph, 0.022f, r, g, bl, if (selected || prog > 0f) 0.92f else 0.74f, rim = if (selected) 1f else 0.55f)
+                label("${d.label} (${d.ages.removePrefix("ages ")})", px, py, 0.03f, if (selected) 1f else 0.85f, if (selected) 1f else 0.9f, if (selected) 0.92f else 1f)
+                if (prog > 0f) capsule(b[0] + 0.02f, b[1] + 0.008f, b[0] + 0.02f + (pw - 0.04f) * prog, b[1] + 0.008f, 0.005f, 0.45f, 1f, 0.6f)
+            }
         }
 
-        // Optional Mode / Music selector pills (e.g. Baseball modes, Dance Party tracks).
+        // Mode / Category / Music selector pills.
         val modes = startModes.take(MAX_START_MODES)
         val hasModes = modes.isNotEmpty()
         if (hasModes) {
             val curMode = selectedModeId
+            val fontH = if (modes.size >= 5) 0.026f else 0.029f
             modes.forEachIndexed { i, m ->
                 val b = modeBox(i)
                 val px = (b[0] + b[2]) / 2f
@@ -679,34 +736,56 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
                 val prog = modeButtons[i].progress
                 val (r, g, bl) = if (selected) Triple(0.45f, 0.25f, 0.72f) else Triple(0.08f, 0.1f, 0.2f)
                 panel(px, py, pw, ph, 0.02f, r, g, bl, if (selected || prog > 0f) 0.92f else 0.72f, rim = if (selected) 1f else 0.5f)
-                label(m.label, px, py, 0.029f, if (selected) 1f else 0.85f, if (selected) 0.96f else 0.88f, 1f)
+                label(m.label, px, py, fontH, if (selected) 1f else 0.85f, if (selected) 0.96f else 0.88f, 1f)
                 if (prog > 0f) capsule(b[0] + 0.02f, b[1] + 0.007f, b[0] + 0.02f + (pw - 0.04f) * prog, b[1] + 0.007f, 0.005f, 0.7f, 0.55f, 1f)
             }
         }
 
+        // Optional Row 2 pills for games without difficulty levels (e.g. Silly Mirrors Auto-Cycle).
+        val opts = if (!offersDifficulty) startOptions.take(MAX_START_MODES) else emptyList()
+        val hasOpts = opts.isNotEmpty()
+        if (hasOpts) {
+            val curOpt = selectedOptionId
+            opts.forEachIndexed { i, opt ->
+                val b = optionBox(i)
+                val px = (b[0] + b[2]) / 2f
+                val py = (b[1] + b[3]) / 2f
+                val pw = b[2] - b[0]
+                val ph = b[3] - b[1]
+                val selected = curOpt == opt.id
+                val prog = optionButtons[i].progress
+                val (r, g, bl) = if (selected) Triple(0.14f, 0.55f, 0.52f) else Triple(0.08f, 0.11f, 0.2f)
+                panel(px, py, pw, ph, 0.02f, r, g, bl, if (selected || prog > 0f) 0.92f else 0.72f, rim = if (selected) 1f else 0.5f)
+                label(opt.label, px, py, 0.028f, if (selected) 1f else 0.85f, if (selected) 0.98f else 0.9f, 1f)
+                if (prog > 0f) capsule(b[0] + 0.02f, b[1] + 0.007f, b[0] + 0.02f + (pw - 0.04f) * prog, b[1] + 0.007f, 0.005f, 0.4f, 1f, 0.85f)
+            }
+        }
+
+        val hasSecondRow = (offersDifficulty && hasModes) || hasOpts
+
         // Translucent backing card for instructions + best standing position so text reads cleanly over any art.
         val howLines = howToPlay.split('\n')
         val posLines = bestPosition.split('\n').mapIndexed { i, line -> if (i == 0) "Best position: $line" else line }
-        val howFont = if (hasModes) 0.036f else 0.039f
-        val posFont = if (hasModes) 0.029f else 0.031f
+        val howFont = if (hasSecondRow) 0.036f else 0.039f
+        val posFont = if (hasSecondRow) 0.029f else 0.031f
         val neededW = maxOf(
             howLines.maxOf { labelWidth(it, howFont) } + 0.14f,
             posLines.maxOf { labelWidth(it, posFont) } + 0.18f,
         )
         val cardW = neededW.coerceIn(1.1f, aspect - 0.08f)
-        val cardTop = if (hasModes) 0.655f else 0.725f
-        val cardBot = if (hasModes) 0.37f else 0.39f
+        val cardTop = if (hasSecondRow) 0.655f else 0.725f
+        val cardBot = if (hasSecondRow) 0.37f else 0.39f
         val cardY = (cardTop + cardBot) / 2f
         panel(cx, cardY, cardW, cardTop - cardBot, 0.028f, 0.05f, 0.08f, 0.16f, 0.74f, rim = 0.65f)
 
-        val howStartY = if (hasModes) 0.61f else 0.672f
-        val howStep = if (hasModes) 0.046f else 0.052f
+        val howStartY = if (hasSecondRow) 0.61f else 0.672f
+        val howStep = if (hasSecondRow) 0.046f else 0.052f
         howLines.forEachIndexed { i, line ->
             label(line, cx, howStartY - i * howStep, howFont, 0.96f, 0.97f, 1f)
         }
 
         // Highlighted Best Position callout at the bottom of the card.
-        val posH = (if (hasModes) 0.06f else 0.066f) + (posLines.size - 1) * 0.035f
+        val posH = (if (hasSecondRow) 0.06f else 0.066f) + (posLines.size - 1) * 0.035f
         val posY = cardBot + 0.015f + posH / 2f
         panel(cx, posY, cardW - 0.06f, posH, 0.018f, 0.1f, 0.26f, 0.2f, 0.84f, rim = 0.85f)
         posLines.forEachIndexed { i, line ->
@@ -739,7 +818,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         const val START_HOLD = 1.0f
         /** Hold hand over a difficulty or mode pill for this long to switch it. */
         const val PILL_HOLD = 0.75f
-        const val MAX_START_MODES = 4
+        const val MAX_START_MODES = 5
         const val DIFF_Y = 0.788f
         const val DIFF_H = 0.064f
         const val MODE_Y = 0.706f

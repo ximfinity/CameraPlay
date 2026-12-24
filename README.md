@@ -121,23 +121,24 @@ CameraX/ML Kit capture to higher-resolution RGBA frames):
   **8-Bit Pixel**, **Comic Hero**, **Neon X-Ray**, **Ghost Trail** (rainbow motion echo), and
   **Upside-Down World**.
 
-**Kid-friendly Hands-Free Auto-Cycle** is **ON by default** so younger kids can simply stand in
-front of the TV and enjoy a live parade of silly mirrors without having to reach for buttons! A
-glowing countdown bar inside the bottom banner shows when the next filter arrives, and Auto-Cycle
-smartly pauses whenever you **Freeze!** a shot or while a **Time-Warp Scan** is sweeping. Hover
-your hand (or tap) on **`Auto: ON`** (cycles current category) → **`Auto: Mix`** (cycles across all
-27 effects!) → **`Auto: OFF`**, alongside **`< Prev`**, **`Next >`**, **`Freeze!` / `Scan Again`**,
-**`Mode`**, and **`Random!`**.
+**Kid-friendly Hands-Free Auto-Cycle** is **ON by default** (and Silly Mirrors has **no skill
+levels** — its start screen and Settings drawer show only **Camera category** and **Auto-cycle**
+choices!). A glowing countdown bar inside the bottom banner shows when the next filter arrives, and
+Auto-Cycle smartly pauses whenever you **Freeze!** a shot or while a **Time-Warp Scan** is sweeping.
+Hover your hand (or tap) on **`Auto: ON`** (`Auto: Category`) → **`Auto: Mix`** (`Auto: Mix All`
+across all 27 effects) → **`Auto: OFF`** (`Manual`), alongside **`< Prev`**, **`Next >`**,
+**`Freeze!` / `Scan Again`**, **`Mode`**, and **`Random!`**.
 
-| Start screen | Funhouse Giant Head + Auto-Cycle Countdown |
+| Start screen (Category & Auto-Cycle) | Funhouse Giant Head + Auto-Cycle Countdown |
 |---|---|
 | ![mirror title](docs/screenshots/41_mirror_title.jpg) | ![giant head](docs/screenshots/42_mirror_giant_head.jpg) |
 | **Diagonal Time-Warp Scan** | **Live Emoji Face (Laughing Cry)** |
 | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) | ![emoji](docs/screenshots/44_mirror_emoji_laugh.jpg) |
 
-### 4. Temple Quest
+### 4. Temple Quest (Full Quest or Single Stage)
 
-A jungle adventure in four timed challenges — finish each in time to win its gem:
+A jungle adventure in four timed challenges — play the **Full Quest** or jump straight into
+**River**, **Climb**, **Boulders**, or **Statue** from the start screen or Settings:
 1. **River crossing**: paddle a raft past crocodiles with water wakes, ripples, and fireflies by
    pulling your arms down like paddles.
 2. **Temple wall**: climb by reaching up to the glowing stone handholds with the matching hand.
@@ -150,43 +151,47 @@ A jungle adventure in four timed challenges — finish each in time to win its g
 |---|---|---|
 | ![river](docs/screenshots/22_temple_river.jpg) | ![boulders](docs/screenshots/24_temple_boulders.jpg) | ![monkey](docs/screenshots/25_temple_monkey_build.jpg) |
 
-### 5. Bubble Pop
+### 5. Bubble Pop (60s Rush · 90s Long · Chill Pop)
 
 Bubbles drift up over a sunny meadow with fluttering butterflies and sunlit pollen motes — pop them
-with glowing hand halos for rainbow splash rings! Rainbow bubbles are worth 30, golden star bubbles
-100, and quick pops build a combo. One minute per round; great for the youngest players.
+with glowing hand halos for rainbow splash rings! Choose **60s Rush**, **90s Long**, or endless
+no-timer **Chill Pop** for younger kids. Rainbow bubbles are worth 30, golden star bubbles 100, and
+quick pops build a combo.
 
 ![bubble pop](docs/screenshots/27_bubble_pop.jpg)
 
-### 6. Hoop Shot
+### 6. Hoop Shot (60s Arcade · 10 Shots · Moving Hoop)
 
-Hold the ball at your chest, then **push both hands up toward the hoop** to shoot. Upward speed sets
-distance and aim sets left/right with a glowing shot arc trail — hit 3+ in a row to go **ON FIRE!**
-with blazing shot trails and a fiery hoop aura. Baskets score 100, swishes 150, with streak bonuses;
-on All-Star and Pro the hoop slides side to side.
+Hold the ball at your chest, then **push both hands up toward the hoop** to shoot. Choose **60s
+Arcade**, a **10 Shots** shootout contest, or **Moving Hoop** (gliding backboard on every level).
+Hit 3+ in a row to go **ON FIRE!** with blazing shot trails and a fiery hoop aura.
 
-### 7. Fruit Chop
+### 7. Fruit Chop (Classic · Zen · Frenzy)
 
 Fruit flies up from below — **swipe your hands fast** with neon katana blade trails to slice it in
-half with juicy splash bursts! Melons and orbiting-star golden fruit pay the most, multi-slices
-build combos, and pulsing-red prickly cactus balls cost points.
+half with juicy splash bursts! Choose **Classic**, **Zen (No Cactus)** for pure fruit slicing with
+zero cactus penalties, or **Frenzy** for rapid multi-fruit waves and extra orbiting-star golden
+fruit.
 
-### 8. Mini Golf
+### 8. Mini Golf (Standard · Full 6 Holes · Quick 3 Holes)
 
-Six top-down holes with checkerboard mowed putting turf, 3D-beveled brass-bolted timber rails,
-walls, and sliding gates. **Hold your hands together low** like a chrome mallet putter, **lean**
-left/right with a dotted aim trajectory, **swing back** (farther hits harder), and **swing through**
-to putt. Hole-in-one 500, birdie 300, par 200; Rookies get 4 holes with a bigger cup and aim assist.
+Top-down holes with checkerboard mowed putting turf, 3D-beveled brass-bolted timber rails, walls,
+and sliding gates. Choose **Standard**, **Full 6 Holes** (on any level), or **Quick 3 Holes**.
+**Hold your hands together low** like a chrome mallet putter, **lean** left/right with a dotted aim
+trajectory, **swing back** (farther hits harder), and **swing through** to putt.
 
 | Hoop Shot | Fruit Chop | Mini Golf |
 |---|---|---|
 | ![hoops](docs/screenshots/32_hoops_basket.jpg) | ![fruit](docs/screenshots/33_fruit_chop.jpg) | ![golf](docs/screenshots/34_golf_backswing.jpg) |
 
-## Settings & wide-angle camera
+## Context-aware Settings & wide-angle camera
 
-Every game remembers its own difficulty and mode (changeable right on each start screen or in the
-Settings gear, top right). Opening Settings automatically pauses active gameplay and local music.
-Global settings include:
+Opening Settings (gear icon, top right) pauses active gameplay and automatically adapts to the exact
+game you are in — showing only that game's relevant mode/category/track chips, game-specific
+options (such as **Auto-cycle** for Silly Mirrors, **Two players** / **Left-handed batter** for
+Batter Up!, or **My Music** for Dance Party!), and **Difficulty** (hidden for Silly Mirrors) with a
+1-line note of what difficulty tunes for that game, plus a quick **Back to Home screen** button.
+Global camera & sound settings include:
 
 - **Front / Back camera** and **Wide lens (0.5× rear / 0.7× front)** — enabled by default using
   Camera2 focal-length selection and `zoomState.minZoomRatio` with `960×720` pose analysis so

@@ -1,7 +1,6 @@
 package com.openplay.games.mirror
 
 import com.openplay.audio.Sfx
-import com.openplay.engine.Difficulty
 import com.openplay.engine.GameSettings
 import com.openplay.engine.ScoreStore
 import com.openplay.games.CameraGame
@@ -107,13 +106,13 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     enum class ScanState { SCANNING, FROZEN }
 
     /** Hands-free filter cycling mode so young kids never need to reach for buttons. */
-    enum class AutoMode(val label: String) {
+    enum class AutoMode(val id: String, val label: String, val startLabel: String) {
         /** Automatically cycles through every filter in the active category. */
-        CATEGORY("Auto: ON"),
+        CATEGORY("category", "Auto: ON", "Auto: Category"),
         /** Automatically tours all 27 filters across Mirrors, Time Warp, Emojis, and Wild Lenses. */
-        ALL_MIX("Auto: Mix"),
+        ALL_MIX("mix", "Auto: Mix", "Auto: Mix All"),
         /** Stays on the current filter until switched manually. */
-        OFF("Auto: OFF"),
+        OFF("off", "Auto: OFF", "Manual"),
     }
 
     private class Sticker(
@@ -124,8 +123,16 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     val category: Category
         get() = Category.entries.firstOrNull { it.id == selectedModeId } ?: Category.MIRRORS
 
+    private val configuredAutoMode: AutoMode
+        get() = AutoMode.entries.firstOrNull { it.id == selectedOptionId } ?: AutoMode.CATEGORY
+
+    override val offersDifficulty = false
+    override val offersCameraWindowSetting = false
+    override val modeSectionLabel = "Camera category"
     override val startModes = Category.entries.map { ModeOption(it.id, it.label) }
-    override val howToPlay: String get() = "${category.desc}\nAuto-cycles hands-free — tap Auto anytime to Mix All 27 or pause!"
+    override val optionSectionLabel = "Auto-cycle"
+    override val startOptions = AutoMode.entries.map { ModeOption(it.id, it.startLabel) }
+    override val howToPlay: String get() = "${category.desc}\nPick a category & auto-cycle style above, or switch live anytime!"
     override val bestPosition = "Stand 1.5-2.5 m back, facing the TV,\nwith your face and arms clearly in view!"
     override val tagline = "Funny lenses & scans"
 
@@ -246,7 +253,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         manualFreeze = false
         manualFreezeTimer = 0f
         flash = 0f
-        autoMode = AutoMode.CATEGORY
+        autoMode = configuredAutoMode
         autoTimer = 0f
         resetButtons()
         selectEffect(effectsFor(category).first(), playSound = false)
@@ -254,24 +261,12 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
 
     private fun effectsFor(cat: Category) = Effect.entries.filter { it.category == cat }
 
-    private fun distortionStrength() = when (difficulty) {
-        Difficulty.ROOKIE -> 0.8f
-        Difficulty.ALL_STAR -> 1.05f
-        Difficulty.PRO -> 1.35f
-    }
+    private fun distortionStrength() = 1.05f
 
-    private fun scanDuration() = when (difficulty) {
-        Difficulty.ROOKIE -> 7.0f
-        Difficulty.ALL_STAR -> 5.0f
-        Difficulty.PRO -> 3.4f
-    }
+    private fun scanDuration() = 5.0f
 
     /** Seconds each filter stays active before Auto-Cycle advances to the next silly trick. */
-    fun autoInterval(): Float = when (difficulty) {
-        Difficulty.ROOKIE -> 10.0f
-        Difficulty.ALL_STAR -> 8.0f
-        Difficulty.PRO -> 6.5f
-    }
+    fun autoInterval(): Float = 8.0f
 
     /** Switches to [effect], resetting scan/freeze/auto timers and awarding discovery points for new tricks. */
     fun selectEffect(effect: Effect, playSound: Boolean = true) {
@@ -320,6 +315,8 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     fun toggleAutoMode() {
         val modes = AutoMode.entries
         autoMode = modes[(autoMode.ordinal + 1) % modes.size]
+        settings.of(id).option = autoMode.id
+        settings.onGameChanged?.invoke(id)
         autoTimer = 0f
         frame.sound.play(Sfx.CLICK, 0.75f)
         val sub = when (autoMode) {
@@ -433,7 +430,22 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
         }
     }
 
+    private var lastObservedModeId = ""
+
     override fun updatePlaying(dt: Float) {
+        // Apply live Category or Auto-Cycle changes made in the Settings drawer.
+        val desiredAuto = configuredAutoMode
+        if (desiredAuto != autoMode) {
+            autoMode = desiredAuto
+            autoTimer = 0f
+        }
+        val modeId = selectedModeId
+        if (modeId != lastObservedModeId) {
+            lastObservedModeId = modeId
+            if (category != activeEffect.category) {
+                selectEffect(effectsFor(category).first(), playSound = false)
+            }
+        }
         val img = frame.input.cameraImage
 
         // 1. Update Time-Warp Scan sweep, Ghost Trail echo, or Manual Freeze timer.

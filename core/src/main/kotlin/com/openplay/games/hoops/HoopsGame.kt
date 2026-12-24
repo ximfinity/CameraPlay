@@ -20,8 +20,29 @@ import kotlin.math.sin
 class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("hoops", "Hoop Shot", settings, scores) {
 
-    override val howToPlay = "Push both hands up toward the hoop to shoot!\n" +
-        "Not too soft, not too hard. Swishes score extra."
+    enum class Mode(val id: String, val label: String, val desc: String) {
+        ARCADE(
+            "arcade", "60s Arcade",
+            "Push both hands up toward the hoop to shoot!\nNot too soft, not too hard. Swishes score extra.",
+        ),
+        TEN_SHOTS(
+            "shots10", "10 Shots",
+            "10-ball shootout contest — take your time and make every shot!\nSwishes and 3+ streaks rack up big bonuses.",
+        ),
+        MOVING(
+            "moving", "Moving Hoop",
+            "The backboard glides side-to-side on every level!\nLead your shot and sink swishes for extra points.",
+        ),
+    }
+
+    val mode: Mode
+        get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.ARCADE
+
+    override val modeSectionLabel = "Shootout mode"
+    override val difficultyHelp = "Tunes aim assist, shot power window & backboard speed."
+    override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
+    override val howToPlay: String get() = mode.desc
+    override fun scoreKey(): String = if (mode == Mode.ARCADE) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nholding both hands together at your chest."
     override val tagline = "Shoot hoops with both hands"
 
@@ -61,7 +82,10 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     var lastPower = 0f
         private set
 
-    private val hoopSpeed get() = when (difficulty) { Difficulty.ROOKIE -> 0f; Difficulty.ALL_STAR -> 0.35f; Difficulty.PRO -> 0.55f }
+    private val hoopSpeed get() = when {
+        mode == Mode.MOVING -> when (difficulty) { Difficulty.ROOKIE -> 0.4f; Difficulty.ALL_STAR -> 0.55f; Difficulty.PRO -> 0.72f }
+        else -> when (difficulty) { Difficulty.ROOKIE -> 0f; Difficulty.ALL_STAR -> 0.35f; Difficulty.PRO -> 0.55f }
+    }
     /** How much the game nudges a shot toward the hoop. */
     private val assist get() = when (difficulty) { Difficulty.ROOKIE -> 0.75f; Difficulty.ALL_STAR -> 0.45f; Difficulty.PRO -> 0.2f }
     /** How far from a perfect push still counts (fraction of the perfect speed). */
@@ -77,7 +101,11 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
         swishFlash = 0f
     }
 
-    override fun statusText() = "$made / $attempts   ${timeLeft.toInt()} s"
+    override fun statusText() = if (mode == Mode.TEN_SHOTS) {
+        "$made made · Shot ${minOf(attempts, TEN_SHOT_LIMIT)}/$TEN_SHOT_LIMIT"
+    } else {
+        "$made / $attempts   ${timeLeft.toInt()} s"
+    }
 
     override fun updateAlways(dt: Float) {
         val body = frame.input.body
@@ -96,18 +124,30 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun updatePlaying(dt: Float) {
-        timeLeft -= dt
-        if (timeLeft <= 0f && shot == null) {
-            timeLeft = 0f
-            endRound(when {
-                made >= 12 -> "$made baskets! All-star shooter!"
-                made > 0 -> "$made of $attempts baskets!"
-                else -> "Keep practising your shot!"
-            })
-            return
+        if (mode == Mode.TEN_SHOTS) {
+            if (attempts >= TEN_SHOT_LIMIT && shot == null) {
+                endRound(when {
+                    made >= 8 -> "$made / $TEN_SHOT_LIMIT! Sharpshooter!"
+                    made > 0 -> "$made of $TEN_SHOT_LIMIT baskets!"
+                    else -> "Keep practising your shot!"
+                })
+                return
+            }
+        } else {
+            timeLeft -= dt
+            if (timeLeft <= 0f && shot == null) {
+                timeLeft = 0f
+                endRound(when {
+                    made >= 12 -> "$made baskets! All-star shooter!"
+                    made > 0 -> "$made of $attempts baskets!"
+                    else -> "Keep practising your shot!"
+                })
+                return
+            }
         }
         timeLeft = timeLeft.coerceAtLeast(0f)
         reload -= dt
+        if (mode == Mode.TEN_SHOTS && attempts >= TEN_SHOT_LIMIT) return
         val input = frame.input
         if (!input.hasBody) {
             // Without the camera, a tap shoots straight at the hoop.
@@ -341,6 +381,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
 
     companion object {
         const val ROUND_SECONDS = 60f
+        const val TEN_SHOT_LIMIT = 10
         const val HOOP_Y = 0.66f
         const val RIM_R = 0.06f
         const val BALL_R = 0.055f

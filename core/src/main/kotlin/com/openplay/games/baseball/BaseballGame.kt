@@ -61,6 +61,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     val mode: Mode
         get() = Mode.entries.firstOrNull { it.id == selectedModeId } ?: Mode.CLASSIC
 
+    override val modeSectionLabel = "Game mode"
+    override val difficultyHelp = "Tunes pitch types, swing timing window & fielder speed."
     override val startModes = Mode.entries.map { ModeOption(it.id, it.label) }
     override val howToPlay: String get() = mode.desc
     override fun scoreKey(): String = if (mode == Mode.CLASSIC) id else "${id}_${mode.id}"
