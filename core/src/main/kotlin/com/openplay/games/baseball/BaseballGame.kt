@@ -167,6 +167,21 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     private val tmp = Vec3()
     private var switchHold = 0f
 
+    // Visual-only polish FX (isolated RNG so gameplay determinism is untouched).
+    private val fxRng = kotlin.random.Random(42)
+    private var celebrate = 0f
+    private var shockPos: Vec3? = null
+    private var shockAge = 1f
+    private var shockGold = false
+    private class Spark(
+        var x: Float, var y: Float, var vx: Float, var vy: Float,
+        var age: Float, val life: Float, val size: Float,
+        val r: Float, val g: Float, val b: Float, val gravity: Float, val star: Boolean = false,
+    )
+    private val sparks = ArrayList<Spark>(96)
+    private val batTrail = ArrayList<Pair<Vec3, Vec3>>(6)
+    private var lastSwingP = 0f
+
     class BonusTarget(val home: Vec3, val golden: Boolean, val phase: Float, val points: Int, val scale: Float = 1f) {
         val position = home.copy()
         var popped = 0f // > 0 while the pop animation plays
@@ -201,6 +216,11 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         resetBatterModeCounters()
         targets.clear()
         moves = emptyList()
+        sparks.clear()
+        batTrail.clear()
+        celebrate = 0f
+        shockPos = null
+        shockAge = 1f
         repeat(targetCount()) { spawnTarget() }
         resetPitch()
     }
@@ -252,6 +272,16 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
     override fun updateAlways(dt: Float) {
         if (!::config.isInitialized) config = BaseballConfig.of(difficulty)
         val t = frame.time
+        celebrate = (celebrate - dt * 0.32f).coerceAtLeast(0f)
+        if (shockAge < 0.6f) shockAge += dt
+        for (sp in sparks) {
+            sp.age += dt
+            sp.vy -= sp.gravity * dt
+            sp.x += sp.vx * dt
+            sp.y += sp.vy * dt
+        }
+        sparks.removeAll { it.age >= it.life }
+
         for (tg in targets) {
             tg.position.set(tg.home.x + sin(t * 0.7f + tg.phase) * 0.8f, tg.home.y + sin(t * 1.3f + tg.phase) * 0.6f, tg.home.z)
             if (tg.popped > 0f) tg.popped += dt
@@ -477,7 +507,62 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         ballVisible = true
         trail.clear()
         frame.sound.play(if (c.quality > 0.6f) Sfx.CRACK else Sfx.TIP, 1f)
+        spawnImpactFx(start, c.quality)
         setState(PitchState.IN_PLAY)
+    }
+
+    private fun spawnImpactFx(worldPos: Vec3, quality: Float) {
+        shockPos = worldPos.copy()
+        shockAge = 0f
+        shockGold = bonusBall || quality > 0.72f
+        if (camera.project(worldPos, proj)) {
+            val cx = proj[0]
+            val cy = proj[1]
+            val count = if (quality > 0.65f || bonusBall) 20 else 10
+            repeat(count) {
+                val a = fxRng.nextFloat() * 6.283f
+                val spd = (0.28f + fxRng.nextFloat() * 0.55f) * (if (quality > 0.65f) 1.25f else 0.8f)
+                val gold = shockGold && fxRng.nextFloat() < 0.7f
+                sparks += Spark(
+                    cx, cy, cos(a) * spd, sin(a) * spd + 0.08f,
+                    0f, 0.35f + fxRng.nextFloat() * 0.28f,
+                    if (gold) 0.014f else 0.010f,
+                    1f, if (gold) 0.88f else 0.96f, if (gold) 0.25f else 0.75f,
+                    gravity = 0.7f, star = gold && fxRng.nextFloat() < 0.45f,
+                )
+            }
+        }
+        // Subtle dirt dust puffs kicking up from the batter's pivot cleat.
+        if (camera.project(tmp.set(-0.8f * side, 0.08f, -0.1f), proj)) {
+            repeat(6) {
+                sparks += Spark(
+                    proj[0] + (fxRng.nextFloat() - 0.5f) * 0.05f, proj[1],
+                    (fxRng.nextFloat() - 0.5f) * 0.14f, 0.05f + fxRng.nextFloat() * 0.10f,
+                    0f, 0.45f + fxRng.nextFloat() * 0.25f, 0.022f,
+                    0.82f, 0.68f, 0.50f, gravity = 0.12f,
+                )
+            }
+        }
+    }
+
+    private fun triggerHomeRunFx() {
+        celebrate = 1f
+        val bursts = arrayOf(
+            Triple(aspect * 0.24f, 0.74f, floatArrayOf(1f, 0.35f, 0.45f)),
+            Triple(aspect * 0.50f, 0.80f, floatArrayOf(1f, 0.90f, 0.25f)),
+            Triple(aspect * 0.76f, 0.74f, floatArrayOf(0.30f, 0.90f, 1f)),
+        )
+        for ((bx, by, col) in bursts) {
+            repeat(18) {
+                val a = fxRng.nextFloat() * 6.283f
+                val spd = 0.12f + fxRng.nextFloat() * 0.36f
+                sparks += Spark(
+                    bx, by, cos(a) * spd, sin(a) * spd + 0.06f,
+                    0f, 0.75f + fxRng.nextFloat() * 0.45f, 0.015f,
+                    col[0], col[1], col[2], gravity = 0.35f, star = true,
+                )
+            }
+        }
     }
 
     private fun updateInPlay(dt: Float) {
@@ -584,6 +669,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                     frame.sound.play(Sfx.FANFARE, 0.8f)
                     confetti(aspect * 0.3f, 0.7f, 65)
                     confetti(aspect * 0.7f, 0.7f, 65)
+                    triggerHomeRunFx()
                 } else {
                     hrStreak = 0
                     val pts = 150 * mult
@@ -597,7 +683,10 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             }
             Mode.TARGETS -> {
                 rules.batter.hits++
-                if (bases == 4) rules.batter.homeRuns++
+                if (bases == 4) {
+                    rules.batter.homeRuns++
+                    triggerHomeRunFx()
+                }
                 val pts = if (bases == 4) 150 else 50
                 rules.batter.score += pts
                 score = rules.batter.score
@@ -626,6 +715,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                 if (bases == 4 || bonusBall) {
                     frame.sound.play(Sfx.BIG_CHEER)
                     confetti(aspect * 0.5f, 0.7f, 60)
+                    triggerHomeRunFx()
                 } else {
                     frame.sound.play(Sfx.CHEER, 0.45f + bases * 0.1f)
                 }
@@ -641,7 +731,9 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             frame.sound.play(Sfx.FANFARE, 0.8f)
             confetti(aspect * 0.3f, 0.7f, 60)
             confetti(aspect * 0.7f, 0.7f, 60)
+            triggerHomeRunFx()
         } else {
+            if (bases >= 2) celebrate = maxOf(celebrate, 0.5f)
             val sub = if (pl != null && Fielding.POSITIONS[pl.fielder].infield && bases == 1) "Beat the throw!" else "$feet ft"
             banner(play.kind.label, sub, 0.6f, 1f, 0.6f, 2f)
             frame.sound.play(Sfx.CHEER, 0.4f + bases * 0.15f)
@@ -664,6 +756,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                 val pts = tg.points * mult
                 rules.batter.score += pts
                 score = rules.batter.score
+                if (tg.golden) celebrate = maxOf(celebrate, 0.65f)
                 frame.sound.play(Sfx.POP, 1f, pan(tg.position))
                 frame.sound.play(Sfx.CHIME, 0.8f)
                 if (camera.project(tg.position, proj)) {
@@ -847,7 +940,17 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         field.set1f("uFenceR", Field.FENCE_RADIUS)
         field.set1f("uFenceH", Field.FENCE_HEIGHT)
         field.set4f("uBall", ball.x, ball.y, ball.z, if (ballVisible) 1f else 0f)
+        field.set1f("uCelebrate", celebrate)
         gl.drawFullscreen()
+    }
+
+    /** Soft elliptical contact shadow on the field under a character so they look grounded in 3D. */
+    private fun drawGroundShadow(x: Float, z: Float, radius: Float, alpha: Float = 0.34f) {
+        if (!camera.project(tmp.set(x, 0.02f, z), proj)) return
+        val s = radius * proj[3]
+        if (s < 0.002f) return
+        shape(Shapes.ROUND_RECT, proj[0], proj[1], s * 1.15f, 0.03f, 0.06f, 0.04f, alpha * 0.55f, p1 = 0.34f, p2 = 0.34f)
+        shape(Shapes.ROUND_RECT, proj[0], proj[1], s * 0.78f, 0.02f, 0.04f, 0.03f, alpha, p1 = 0.34f, p2 = 0.34f)
     }
 
     override fun drawWorld() {
@@ -878,7 +981,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                 val grow = 1f + popped * 2.5f
                 val a = (1f - popped / 0.6f).coerceIn(0f, 1f) * (1f - near * 0.7f)
                 val (r, g, b) = if (tg.golden) Triple(1f, 0.8f, 0.15f) else Triple(0.35f, 0.85f, 1f)
-                shape(Shapes.GLOW, x, y, size * 2.4f * grow, r, g, b, 0.5f * a)
+                shape(Shapes.GLOW, x, y, size * 2.5f * grow, r, g, b, 0.55f * a)
                 val bob = sin(frame.time * 2.2f + tg.phase) * 0.12f
                 if (image("target_${tg.points}", x, y, size * 2.3f * grow, a, angle = bob, flash = popped / 0.6f)) return@Item
                 shape(Shapes.TARGET, x, y, size * grow, r, g, b, a, p1 = popped / 0.6f, p2 = if (tg.golden) 1f else 0f, angle = frame.time * 0.6f + tg.phase)
@@ -888,19 +991,23 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (ballVisible && camera.project(ball, proj)) {
             val bx = proj[0]; val by = proj[1]; val s = proj[3]
             val size = (Field.BALL_RADIUS * s).coerceAtLeast(0.006f)
+            val isHardHit = batted != null && (lastContact?.quality ?: 0f) > 0.7f
             val (tr, tg, tb) = when {
-                !bonusBall -> Triple(0.75f, 1f, 0.45f)
-                activeMode == Mode.DERBY -> Triple(1f, 0.85f, 0.2f)
-                else -> Triple(1f, 0.42f, 0.14f)
+                bonusBall && activeMode == Mode.DERBY -> Triple(1f, 0.86f, 0.22f)
+                bonusBall -> Triple(1f, 0.42f, 0.14f)
+                isHardHit -> Triple(1f, 0.94f, 0.48f)
+                else -> Triple(0.75f, 1f, 0.45f)
             }
-            val auraScale = if (bonusBall) 4.2f else 3f
-            val auraAlpha = if (bonusBall) 0.6f else 0.35f
+            val auraScale = if (bonusBall) 4.4f else if (isHardHit) 3.6f else 3.1f
+            val auraAlpha = if (bonusBall) 0.65f else if (isHardHit) 0.5f else 0.36f
             items += Item(proj[2] - 0.05f) {
-                // Comet trail so a fast ball is easy to follow.
+                // Smooth tapered ribbon comet trail with bright white core so fastballs & moonshots pop!
                 for (i in 1 until trail.size) {
                     if (!camera.project(trail[i], proj)) continue
-                    val k = 1f - i / trail.size.toFloat()
-                    shape(Shapes.GLOW, proj[0], proj[1], (Field.BALL_RADIUS * proj[3]).coerceAtLeast(0.006f) * (if (bonusBall) 2.9f else 2.2f), tr, tg, tb, (if (bonusBall) 0.42f else 0.25f) * k)
+                    val k = (1f - i / trail.size.toFloat()).let { it * it }
+                    val ts = (Field.BALL_RADIUS * proj[3]).coerceAtLeast(0.005f)
+                    shape(Shapes.GLOW, proj[0], proj[1], ts * (if (bonusBall) 3.1f else 2.4f) * (0.4f + 0.6f * k), tr, tg, tb, (if (bonusBall) 0.46f else 0.3f) * k)
+                    if (i < 6) shape(Shapes.DISC, proj[0], proj[1], ts * 0.55f * k, 1f, 1f, 0.9f, 0.35f * k)
                 }
                 shape(Shapes.GLOW, bx, by, size * auraScale, tr, tg, tb, auraAlpha)
                 shape(Shapes.BALL, bx, by, size, 1f, if (bonusBall && activeMode == Mode.STREAK) 0.82f else 1f, if (bonusBall) 0.65f else 1f, 1f, p1 = ballSpin)
@@ -911,20 +1018,54 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         items.sortByDescending { it.depth }
         items.forEach { it.draw() }
 
-        // Timing cue: a ring over the plate that closes onto the ball as it arrives.
-        val p = pitch
-        if (config.timingRing && phase == Phase.PLAYING && pitchState == PitchState.PITCHED && p != null && !resultCalled && !swungThisPitch) {
-            val t = (frame.nanoTime - releaseNanos) / 1e9f
-            val left = (p.timeToPlate - t).coerceAtLeast(0f)
-            if (camera.project(p.plate, proj)) {
-                val ballSize = Field.BALL_RADIUS * proj[3]
-                val k = (left / p.timeToPlate).coerceIn(0f, 1f)
-                val size = ballSize * (1.4f + k * 5f)
-                val near = 1f - k
-                shape(Shapes.RING, proj[0], proj[1], size, 1f, 1f - near * 0.6f, 0.3f, 0.35f + 0.6f * near, p1 = 0.12f)
-                if (abs(t - p.timeToPlate) < config.timingWindow) label("SWING!", proj[0], proj[1] + size + 0.05f, 0.06f, 1f, 0.9f, 0.3f)
+        // Expanding 3D contact shockwave ring when bat cracks the ball!
+        shockPos?.let { sp ->
+            if (shockAge < 0.42f && camera.project(sp, proj)) {
+                val k = shockAge / 0.42f
+                val ease = 1f - (1f - k) * (1f - k)
+                val rad = (0.04f + ease * 0.19f) * (if (shockGold) 1.25f else 1f)
+                val a = (1f - k) * 0.85f
+                val (sr, sg, sb) = if (shockGold) Triple(1f, 0.9f, 0.3f) else Triple(1f, 1f, 0.9f)
+                shape(Shapes.RING, proj[0], proj[1], rad, sr, sg, sb, a, p1 = 0.14f * (1f - k * 0.5f))
+                if (k < 0.35f) shape(Shapes.GLOW, proj[0], proj[1], rad * 1.4f, sr, sg, sb, (1f - k / 0.35f) * 0.55f)
             }
         }
+
+        // Subtle 3D strike-zone preview frame & closing timing ring over home plate.
+        val p = pitch
+        if (phase == Phase.PLAYING && pitchState == PitchState.PITCHED && p != null && !resultCalled && !swungThisPitch) {
+            if (config.timingRing && camera.project(tmp.set(0f, 0.92f, 0f), proj)) {
+                val zw = 0.28f * proj[3]
+                val zh = 0.38f * proj[3]
+                shape(Shapes.ROUND_RECT, proj[0], proj[1], zw, 1f, 1f, 1f, 0.08f, p1 = zh / zw, p2 = 0.08f, p3 = 0.7f)
+            }
+            if (config.timingRing && camera.project(p.plate, proj)) {
+                val t = (frame.nanoTime - releaseNanos) / 1e9f
+                val left = (p.timeToPlate - t).coerceAtLeast(0f)
+                val ballSize = Field.BALL_RADIUS * proj[3]
+                val k = (left / p.timeToPlate).coerceIn(0f, 1f)
+                val size = ballSize * (1.35f + k * 4.8f)
+                val near = 1f - k
+                val inWindow = abs(t - p.timeToPlate) < config.timingWindow
+                val (rr, rg, rb) = if (inWindow) Triple(0.45f, 1f, 0.45f) else Triple(1f, 1f - near * 0.55f, 0.28f)
+                shape(Shapes.RING, proj[0], proj[1], size, rr, rg, rb, 0.38f + 0.58f * near, p1 = 0.13f)
+                shape(Shapes.RING, proj[0], proj[1], ballSize * 1.35f, 1f, 1f, 1f, 0.35f, p1 = 0.1f)
+                if (inWindow) label("SWING!", proj[0], proj[1] + size + 0.05f, 0.062f, 1f, 0.94f, 0.32f)
+            }
+        }
+
+        // Contact sparks, cleat dust puffs, and Home Run sky fireworks!
+        for (sp in sparks) {
+            val a = (1f - sp.age / sp.life).coerceIn(0f, 1f)
+            val sz = sp.size * (if (sp.star) 0.7f + 0.5f * a else 1.2f - 0.4f * a)
+            if (sp.star) {
+                shape(Shapes.GLOW, sp.x, sp.y, sz * 2.2f, sp.r, sp.g, sp.b, a * 0.45f)
+                shape(Shapes.STAR, sp.x, sp.y, sz, sp.r, sp.g, sp.b, a, angle = sp.age * 6f)
+            } else {
+                shape(Shapes.DISC, sp.x, sp.y, sz, sp.r, sp.g, sp.b, a * 0.75f)
+            }
+        }
+
         if (phase == Phase.PLAYING && pitchState == PitchState.SWITCH && stateTime > 1.5f) {
             val pulse = 0.7f + 0.3f * sin(frame.time * 4f)
             label("Raise both hands (or tap) when you're ready", aspect / 2f, 0.42f, 0.05f, 1f, 1f, 1f, pulse)
@@ -976,24 +1117,27 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         capsule(pa[0], pa[1], pb[0], pb[1], radius * (pa[3] + pb[3]) * 0.5f, c.r, c.g, c.b, alpha, type)
     }
 
-    private fun ball3(p: Vec3, radius: Float, c: Color) {
+    private fun ball3(p: Vec3, radius: Float, c: Color, alpha: Float = 1f) {
         if (!at(p, pa)) return
-        shape(Shapes.DISC, pa[0], pa[1], radius * pa[3], c.r, c.g, c.b)
+        shape(Shapes.DISC, pa[0], pa[1], radius * pa[3], c.r, c.g, c.b, alpha)
     }
 
     private fun v(x: Float, y: Float, z: Float) = Vec3(x, y, z)
 
     /**
-     * The batter: a cartoon kid in the batter's box beside the plate (on the left for a
-     * right-hander), in the team color, swinging when the player swings. The swing turns the
-     * shoulders and hips and sweeps the bat around at the player's hand height.
+     * The batter: a cartoon kid in full baseball uniform (raglan sleeves, crisp jersey number,
+     * horizontal belt, team stirrup socks, two-tone cleats, batting gloves, glossy batting helmet,
+     * ground shadow, and dynamic bat-swing swoosh ribbon) swinging live with the player.
      */
     private fun drawBatter() {
         val s = side
         val bx = -0.8f * s
         val p = swingProgress
-        val jersey = TEAM[if (::rules.isInitialized) rules.current else 0]
-        val dark = Color(jersey.r * 0.55f, jersey.g * 0.55f, jersey.b * 0.55f)
+        val playerIdx = if (::rules.isInitialized) rules.current else 0
+        val jersey = TEAM[playerIdx]
+        val dark = Color(jersey.r * 0.58f, jersey.g * 0.58f, jersey.b * 0.58f)
+        val sleeve = Color(jersey.r * 0.78f, jersey.g * 0.78f, jersey.b * 0.78f)
+        val trim = Color(0.98f, 0.98f, 0.99f)
 
         val phi = (p - 0.5f) * 4.2f
         val dhx = cos(phi) * s
@@ -1003,6 +1147,16 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val hy = HitJudge.batHeight(handLevel).let { it + (maxOf(it, 1.02f) - it) * (1f - smooth(0.08f, 0.42f, p)) }
         val hands = v(bx + dhx * 0.24f, hy, dhz * 0.24f)
         val tip = v(hands.x + dhx * cos(elev) * 0.8f, hands.y + sin(elev) * 0.8f, hands.z + dhz * cos(elev) * 0.8f)
+
+        // Track recent bat arc snapshots while swinging fast to draw a dynamic motion-blur swoosh!
+        val fastSwing = abs(p - lastSwingP) > 0.025f || frame.input.swings.current != null
+        lastSwingP = p
+        if (fastSwing) {
+            batTrail.add(0, hands.copy() to tip.copy())
+            while (batTrail.size > 5) batTrail.removeAt(batTrail.size - 1)
+        } else if (batTrail.isNotEmpty()) {
+            batTrail.removeAt(batTrail.size - 1)
+        }
 
         val turn = p * 1.6f
         val hipTurn = p * 0.9f
@@ -1017,35 +1171,96 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         val bf = v(bx - 0.03f * s, 0.05f + smooth(0.6f, 1f, p) * 0.06f, -0.28f)
         val fk = v((fh.x + ff.x) / 2f + 0.1f * s, 0.38f, (fh.z + ff.z) / 2f)
         val bk = v((bh.x + bf.x) / 2f + 0.08f * s + smooth(0.5f, 1f, p) * 0.08f * s, 0.36f, (bh.z + bf.z) / 2f)
+        val fSockTop = v((fk.x + ff.x) * 0.5f, (fk.y + ff.y) * 0.5f + 0.04f, (fk.z + ff.z) * 0.5f)
+        val bSockTop = v((bk.x + bf.x) * 0.5f, (bk.y + bf.y) * 0.5f + 0.04f, (bk.z + bf.z) * 0.5f)
         val fe = v((fs.x + hands.x) / 2f, (fs.y + hands.y) / 2f - 0.1f, (fs.z + hands.z) / 2f)
         val be = v((bs.x + hands.x) / 2f - 0.06f * s, (bs.y + hands.y) / 2f - 0.08f, (bs.z + hands.z) / 2f)
         val head = v(sh.x + 0.02f * s, sh.y + 0.21f, 0.02f)
 
-        val pants = Color(0.94f, 0.94f, 0.96f)
+        val pants = Color(0.95f, 0.95f, 0.97f)
         val skin = Color(0.96f, 0.78f, 0.62f)
-        val shoe = Color(0.12f, 0.12f, 0.14f)
-        // Far side first: front leg and arm, neck behind jersey collar, then body, then near side.
-        stick(fh, fk, 0.075f, pants); stick(fk, ff, 0.065f, pants)
-        stick(ff, v(ff.x + 0.08f * s, ff.y, ff.z + 0.05f), 0.05f, shoe)
-        stick(fs, fe, 0.06f, jersey); stick(fe, hands, 0.05f, skin)
-        stick(v(sh.x, sh.y - 0.02f, sh.z), v(head.x, head.y - 0.07f, head.z), 0.055f, skin)
-        stick(hip, v(sh.x, sh.y - 0.05f, sh.z), 0.16f, jersey)
-        stick(fh, bh, 0.11f, pants)
-        stick(v(hip.x, hip.y + 0.04f, 0f), v(hip.x, hip.y + 0.04f, 0.001f), 0.12f, dark) // belt
-        stick(bh, bk, 0.075f, pants); stick(bk, bf, 0.065f, pants)
-        stick(bf, v(bf.x + 0.08f * s, bf.y - 0.02f, bf.z + 0.05f), 0.05f, shoe)
-        // Head and snug batting helmet (viewed from behind-side looking toward the pitcher).
-        ball3(head, 0.115f, skin)
-        ball3(v(head.x - 0.015f * s, head.y + 0.045f, head.z - 0.01f), 0.115f, dark)
-        // Ear flap on the near side and brim facing the pitcher (+z).
-        ball3(v(head.x - 0.085f * s, head.y - 0.02f, head.z - 0.02f), 0.05f, dark)
-        stick(v(head.x, head.y + 0.045f, head.z + 0.04f), v(head.x + 0.03f * s, head.y + 0.03f, head.z + 0.18f), 0.03f, dark)
-        stick(bs, be, 0.06f, jersey); stick(be, hands, 0.05f, skin)
-        ball3(hands, 0.055f, Color(0.95f, 0.95f, 0.95f))
-        // The bat, glowing while it's swinging.
+        val hair = Color(0.28f, 0.17f, 0.10f)
+        val shoe = Color(0.13f, 0.14f, 0.18f)
+        val sole = Color(0.92f, 0.93f, 0.95f)
+        val beltCol = Color(0.16f, 0.14f, 0.16f)
+
+        // Ground shadow anchoring the batter cleanly inside the batter's box.
+        drawGroundShadow(bx, 0.02f, 0.35f, 0.28f)
+
+        // Far leg: white baseball pants, team-colored stirrup sock, and two-tone cleat.
+        stick(fh, fk, 0.075f, pants)
+        stick(fk, fSockTop, 0.066f, pants)
+        stick(fSockTop, ff, 0.058f, dark)
+        stick(v(ff.x, ff.y - 0.018f, ff.z), v(ff.x + 0.085f * s, ff.y - 0.018f, ff.z + 0.05f), 0.034f, sole)
+        stick(ff, v(ff.x + 0.085f * s, ff.y, ff.z + 0.05f), 0.048f, shoe)
+
+        // Far arm (raglan sleeve + forearm).
+        stick(fs, fe, 0.062f, sleeve); stick(fe, hands, 0.048f, skin)
+
+        // Neck & nape hair behind the jersey collar.
+        stick(v(sh.x, sh.y - 0.02f, sh.z), v(head.x, head.y - 0.07f, head.z), 0.054f, skin)
+
+        // White baseball pants pelvis + tucked-in jersey torso + crisp white collar trim.
+        stick(fh, bh, 0.108f, pants)
+        ball3(v(hip.x, hip.y - 0.01f, hip.z), 0.128f, pants)
+        stick(v(hip.x, hip.y + 0.10f, hip.z), v(sh.x, sh.y - 0.04f, sh.z), 0.155f, jersey)
+        // Subtle white collar ring at top of jersey.
+        stick(v(sh.x - 0.04f * s, sh.y + 0.055f, sh.z - 0.07f), v(sh.x + 0.04f * s, sh.y + 0.055f, sh.z + 0.07f), 0.024f, trim)
+
+        // Near leg: white baseball pants, team stirrup sock, and two-tone cleat.
+        stick(bh, bk, 0.075f, pants)
+        stick(bk, bSockTop, 0.066f, pants)
+        stick(bSockTop, bf, 0.058f, dark)
+        stick(v(bf.x, bf.y - 0.018f, bf.z), v(bf.x + 0.085f * s, bf.y - 0.038f, bf.z + 0.05f), 0.034f, sole)
+        stick(bf, v(bf.x + 0.085f * s, bf.y - 0.02f, bf.z + 0.05f), 0.048f, shoe)
+
+        // Crisp horizontal baseball belt + brass buckle spanning left-to-right across the waist.
+        val beltY = hip.y + 0.055f
+        stick(v(hip.x - 0.138f, beltY, hip.z - 0.04f), v(hip.x + 0.138f, beltY, hip.z - 0.04f), 0.025f, beltCol)
+        stick(v(hip.x - 0.028f, beltY, hip.z - 0.048f), v(hip.x + 0.028f, beltY, hip.z - 0.048f), 0.027f, Color(0.96f, 0.83f, 0.28f))
+
+        // Crisp jersey number on the batter's back during live play, hidden whenever the bat crosses in front of it.
+        if (phase == Phase.PLAYING && at(v(sh.x - 0.04f * s, (sh.y + hip.y) * 0.54f, -0.02f), pa)) {
+            val numX = pa[0]; val numY = pa[1]; val numScale = pa[3]
+            var batClear = true
+            if (at(hands, pb) && at(tip, pa)) {
+                val ax = pb[0]; val ay = pb[1]; val bx2 = pa[0]; val by2 = pa[1]
+                val dx = bx2 - ax; val dy = by2 - ay
+                val len2 = dx * dx + dy * dy
+                val tSeg = if (len2 > 1e-6f) (((numX - ax) * dx + (numY - ay) * dy) / len2).coerceIn(0f, 1f) else 0f
+                val dist = hypot(numX - (ax + dx * tSeg), numY - (ay + dy * tSeg))
+                if (dist < 0.105f) batClear = false
+            }
+            if (batClear) {
+                label(if (playerIdx == 0) "7" else "2", numX, numY, (0.145f * numScale).coerceIn(0.03f, 0.09f), 1f, 1f, 1f, 0.94f)
+            }
+        }
+
+        // Head, hair at nape, and glossy sculpted batting helmet (with specular highlight & visor brim).
+        ball3(head, 0.112f, skin)
+        ball3(v(head.x - 0.035f * s, head.y - 0.04f, head.z - 0.035f), 0.068f, hair)
+        ball3(v(head.x - 0.012f * s, head.y + 0.045f, head.z - 0.01f), 0.118f, dark)
+        // Glossy specular reflection arc on top-left of the batting helmet!
+        ball3(v(head.x - 0.045f * s, head.y + 0.095f, head.z - 0.02f), 0.038f, Color(1f, 1f, 1f), 0.28f)
+        // Sculpted ear flap + brim facing the pitcher (+z).
+        ball3(v(head.x - 0.082f * s, head.y - 0.018f, head.z - 0.018f), 0.048f, dark)
+        ball3(v(head.x - 0.098f * s, head.y - 0.018f, head.z - 0.02f), 0.016f, Color(0.08f, 0.08f, 0.1f)) // ear hole
+        stick(v(head.x, head.y + 0.042f, head.z + 0.04f), v(head.x + 0.03f * s, head.y + 0.028f, head.z + 0.19f), 0.032f, dark)
+
+        // Near arm (raglan sleeve + forearm) & padded batting gloves.
+        stick(bs, be, 0.062f, sleeve); stick(be, hands, 0.048f, skin)
+        ball3(v(hands.x - dhx * 0.03f, hands.y, hands.z - dhz * 0.03f), 0.048f, jersey) // wristband cuff
+        ball3(hands, 0.056f, trim)
+
+        // Sweeping motion-blur swoosh ribbon behind the bat barrel during fast swings!
+        for (i in 1 until batTrail.size) {
+            val (hPrev, tPrev) = batTrail[i]
+            val k = (1f - i / batTrail.size.toFloat())
+            stick(hPrev, tPrev, 0.075f * k, Color(1f, 0.94f, 0.58f), Shapes.GLOW_CAPSULE, 0.26f * k)
+        }
         val swinging = frame.input.swings.current != null
-        if (swinging) stick(hands, tip, 0.09f, Color(1f, 0.95f, 0.7f), Shapes.GLOW_CAPSULE, 0.35f)
-        stick(v(hands.x - (tip.x - hands.x) * 0.12f, hands.y - (tip.y - hands.y) * 0.12f, hands.z - (tip.z - hands.z) * 0.12f), tip, 0.04f, Color(0.85f, 0.62f, 0.35f), Shapes.BAT)
+        if (swinging) stick(hands, tip, 0.095f, Color(1f, 0.95f, 0.65f), Shapes.GLOW_CAPSULE, 0.4f)
+        stick(v(hands.x - (tip.x - hands.x) * 0.12f, hands.y - (tip.y - hands.y) * 0.12f, hands.z - (tip.z - hands.z) * 0.12f), tip, 0.042f, Color(0.86f, 0.63f, 0.35f), Shapes.BAT)
     }
 
     private fun smooth(a: Float, b: Float, x: Float): Float {
@@ -1063,9 +1278,11 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (m < 0.002f) return
         val cx = proj[0]
         val cy = proj[1]
+        val hop = if (run >= 0f) abs(sin(run)) * 0.12f else 0f
+        // Ground contact shadow right under the fielder / runner (shrinks gently on a hop).
+        drawGroundShadow(x, z, (0.55f - hop * 0.8f).coerceAtLeast(0.35f), 0.32f)
         if (jersey == FIELD_TEAM) {
             // Generated art when it ships: hops while running, reaches up for a catch.
-            val hop = if (run >= 0f) abs(sin(run)) * 0.12f else 0f
             val tilt = if (run >= 0f) sin(run) * 0.12f else 0f
             val h = if (gloveUp) 1.5f else 1.3f
             if (image("fielder", cx, cy + (h / 2f + hop) * m, h * m, angle = tilt)) return
@@ -1111,6 +1328,8 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         }
         val lean = if (wind <= 1f) sin(wind * PI.toFloat()) * 0.18f else -(wind - 1f) * 0.45f
         val lift = sin(wind.coerceAtMost(1f) * PI.toFloat()) * 0.12f
+        // Ground shadow under the pitcher on the mound!
+        drawGroundShadow(0f, Field.MOUND_Z + 0.3f, 0.65f, 0.34f)
         if (image("pitcher", px(0f), py(0.95f + lift), 1.95f * m, angle = lean)) return
         val w = 0.11f * m
         val skin = floatArrayOf(0.96f, 0.78f, 0.62f)
@@ -1158,35 +1377,39 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         if (!::rules.isInitialized) return
         val cx = aspect / 2f
         val cy = 0.915f
-        val half = 0.52f
+        val half = 0.53f
         val hh = 0.068f
-        shape(Shapes.ROUND_RECT, cx, cy, half, 0.06f, 0.09f, 0.16f, 0.82f, p1 = hh / half, p2 = 0.025f / half, p3 = 1f)
+        val activeTeam = TEAM[rules.current]
+        // Crisp TV broadcast navy scoreboard with subtle team-color top accent bar and divider.
+        shape(Shapes.ROUND_RECT, cx, cy, half, 0.05f, 0.08f, 0.15f, 0.93f, p1 = hh / half, p2 = 0.025f / half, p3 = 1f)
+        capsule(cx - half + 0.03f, cy + hh - 0.005f, cx + half - 0.03f, cy + hh - 0.005f, 0.0045f, activeTeam.r, activeTeam.g, activeTeam.b, 0.95f)
+        capsule(cx + 0.03f, cy - hh + 0.015f, cx + 0.03f, cy + hh - 0.018f, 0.002f, 0.7f, 0.8f, 1f, 0.28f)
 
         // Players: name chip, score and primary stat; the batter's row is lit.
         val left = cx - half + 0.03f
         val rows = rules.players.size
         rules.players.forEachIndexed { i, pl ->
-            val y = if (rows == 1) cy else cy + 0.03f - i * 0.06f
+            val y = if (rows == 1) cy else cy + 0.028f - i * 0.056f
             val c = TEAM[i]
             val up = i == rules.current
-            val a = if (up || rows == 1) 1f else 0.55f
+            val a = if (up || rows == 1) 1f else 0.52f
             shape(Shapes.DISC, left + 0.012f, y, 0.012f, c.r, c.g, c.b, a)
             val name = if (rows == 1) "SCORE" else "P${pl.number}"
             labelLeft(name, left + 0.035f, y, 0.036f, 0.85f, 0.9f, 1f, a)
-            labelLeft("${pl.score}", left + 0.035f + labelWidth(name, 0.036f) + 0.025f, y, 0.042f, 1f, 0.95f, 0.5f, a)
+            labelLeft("${pl.score}", left + 0.035f + labelWidth(name, 0.036f) + 0.025f, y, 0.042f, 1f, 0.95f, 0.45f, a)
             val stat = when (activeMode) {
                 Mode.CLASSIC -> "R ${pl.runs}"
                 Mode.DERBY -> "HR ${pl.homeRuns}"
                 Mode.TARGETS -> "TGT ${pl.targets}"
                 Mode.STREAK -> "H ${pl.hits}"
             }
-            labelLeft(stat, left + 0.35f, y, 0.034f, 0.8f, 1f, 0.8f, a)
-            if (up && rows > 1) shape(Shapes.DISC, left - 0.012f, y, 0.006f, 1f, 1f, 1f, 0.9f)
+            labelLeft(stat, left + 0.35f, y, 0.034f, 0.78f, 1f, 0.82f, a)
+            if (up && rows > 1) shape(Shapes.DISC, left - 0.012f, y, 0.006f, 1f, 0.95f, 0.45f, 0.95f)
         }
 
         if (activeMode == Mode.CLASSIC) {
             // Count: balls, strikes, outs.
-            val cx2 = cx + 0.08f
+            val cx2 = cx + 0.075f
             fun dots(label: String, y: Float, lit: Int, max: Int, r: Float, g: Float, b: Float) {
                 labelLeft(label, cx2, y, 0.032f, 0.85f, 0.9f, 1f)
                 for (i in 0 until max) {
@@ -1194,11 +1417,11 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
                     if (i < lit) shape(Shapes.DISC, x, y, 0.0105f, r, g, b) else shape(Shapes.RING, x, y, 0.0105f, 0.6f, 0.65f, 0.75f, 0.6f, p1 = 0.25f)
                 }
             }
-            dots("B", cy + 0.04f, rules.balls, 3, 0.35f, 0.9f, 0.45f)
-            dots("S", cy, rules.strikes, 2, 1f, 0.75f, 0.2f)
-            dots("O", cy - 0.04f, rules.batter.outs, 2, 1f, 0.3f, 0.3f)
+            dots("B", cy + 0.038f, rules.balls, 3, 0.35f, 0.92f, 0.45f)
+            dots("S", cy - 0.002f, rules.strikes, 2, 1f, 0.78f, 0.2f)
+            dots("O", cy - 0.042f, rules.batter.outs, 2, 1f, 0.3f, 0.3f)
 
-            // The bases diamond: lit where there's a runner.
+            // The bases diamond: lit gold where there's a runner.
             val dx = cx + half - 0.1f
             val dy = cy - 0.005f
             val gap = 0.028f
@@ -1206,26 +1429,27 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             for (i in 0..2) {
                 val (x, y) = spots[i]
                 val on = rules.bases[i]
-                val (r, g, b) = if (on) Triple(1f, 0.85f, 0.25f) else Triple(0.35f, 0.4f, 0.5f)
+                if (on) shape(Shapes.GLOW, x, y, 0.034f, 1f, 0.85f, 0.25f, 0.45f)
+                val (r, g, b) = if (on) Triple(1f, 0.88f, 0.28f) else Triple(0.32f, 0.38f, 0.5f)
                 shape(Shapes.ROUND_RECT, x, y, 0.016f, r, g, b, if (on) 1f else 0.8f, p1 = 1f, p2 = 0.15f, angle = (PI / 4).toFloat())
             }
-            shape(Shapes.ROUND_RECT, dx, dy - gap, 0.011f, 0.9f, 0.9f, 0.95f, 0.7f, p1 = 1f, p2 = 0.1f, angle = (PI / 4).toFloat())
+            shape(Shapes.ROUND_RECT, dx, dy - gap, 0.011f, 0.9f, 0.92f, 0.96f, 0.75f, p1 = 1f, p2 = 0.1f, angle = (PI / 4).toFloat())
         } else {
-            val rx = cx + 0.25f
+            val rx = cx + 0.275f
             when (activeMode) {
                 Mode.DERBY -> {
-                    label("HR DERBY", rx, cy + 0.028f, 0.036f, 1f, 0.85f, 0.3f)
+                    label("HR DERBY", rx, cy + 0.026f, 0.036f, 1f, 0.86f, 0.28f)
                     val info = if (hrStreak >= 2) "LEFT $modePitchesLeft  ·  x$hrStreak HR" else "LEFT $modePitchesLeft  ·  ${longestHrFeet}ft"
                     label(info, rx, cy - 0.024f, 0.032f, 0.88f, 0.95f, 1f)
                 }
                 Mode.TARGETS -> {
-                    label("TARGET BLITZ", rx, cy + 0.028f, 0.036f, 0.45f, 0.92f, 1f)
+                    label("TARGET BLITZ", rx, cy + 0.026f, 0.036f, 0.45f, 0.94f, 1f)
                     val info = "LEFT $modePitchesLeft  ·  x${targetCombo.coerceAtLeast(1)}"
                     label(info, rx, cy - 0.024f, 0.032f, 1f, 0.92f, 0.55f)
                 }
                 Mode.STREAK -> {
-                    label("STREAK x$hitStreak", rx, cy + 0.028f, 0.036f, 1f, 0.58f, 0.28f)
-                    val lx = cx + 0.11f
+                    label("STREAK x$hitStreak", rx, cy + 0.026f, 0.036f, 1f, 0.58f, 0.28f)
+                    val lx = cx + 0.12f
                     labelLeft("LIVES", lx, cy - 0.024f, 0.03f, 0.85f, 0.9f, 1f)
                     for (i in 0 until STREAK_LIVES) {
                         val dx = lx + 0.13f + i * 0.034f
@@ -1240,18 +1464,27 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             }
         }
 
-        // Under the board: bonus ball alert, the pitch that's coming (or just came), and who's up.
+        // Under the board: sleek dark badge pill for bonus ball alerts or incoming pitch speed!
         val p = pitch
         val bonusActive = bonusBall && (pitchState == PitchState.WINDUP || pitchState == PitchState.PITCHED)
+        val badgeY = cy - hh - 0.034f
         if (bonusActive) {
             val tag = if (activeMode == Mode.DERBY) "MONEY BALL · 2x POINTS!" else "FIREBALL · 2x POINTS!"
             val (r, g, b) = if (activeMode == Mode.DERBY) Triple(1f, 0.88f, 0.25f) else Triple(1f, 0.48f, 0.18f)
-            label(tag, cx, cy - hh - 0.038f, 0.044f, r, g, b)
+            val bw = labelWidth(tag, 0.038f) + 0.08f
+            panel(cx, badgeY, bw, 0.052f, 0.02f, 0.18f, 0.08f, 0.06f, 0.88f, rim = 0.95f)
+            label(tag, cx, badgeY, 0.038f, r, g, b)
         } else if (p != null && (pitchState == PitchState.PITCHED || pitchState == PitchState.RESULT && batted == null)) {
             val (r, g, b) = PITCH_COLORS[p.type.ordinal]
-            label("${p.type.label}  ${p.mph.toInt()} mph", cx, cy - hh - 0.04f, 0.042f, r, g, b)
+            val txt = "${p.type.label}  ${p.mph.toInt()} mph"
+            val bw = labelWidth(txt, 0.036f) + 0.08f
+            panel(cx, badgeY, bw, 0.05f, 0.02f, 0.05f, 0.08f, 0.15f, 0.82f, rim = 0.65f)
+            label(txt, cx, badgeY, 0.036f, r, g, b)
         } else if (phase == Phase.PLAYING && rows > 1 && (pitchState == PitchState.WAITING || pitchState == PitchState.WINDUP)) {
-            label("Player ${rules.batter.number} at bat", cx, cy - hh - 0.04f, 0.04f, 0.9f, 0.9f, 1f, 0.85f)
+            val txt = "Player ${rules.batter.number} at bat"
+            val bw = labelWidth(txt, 0.034f) + 0.08f
+            panel(cx, badgeY, bw, 0.048f, 0.02f, 0.05f, 0.08f, 0.15f, 0.78f, rim = 0.55f)
+            label(txt, cx, badgeY, 0.034f, 0.92f, 0.95f, 1f)
         }
     }
 
@@ -1273,7 +1506,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
         const val SWITCH_TIMEOUT = 20f
         /** Extra wait for camera frames, which reach the game 50-150 ms after they happen. */
         const val LATE_GRACE = 0.2f
-        const val TRAIL = 10
+        const val TRAIL = 14
         const val FIGURE_BOOST = 1.5f
         const val MOVE_SECONDS = 1.4f
         val TEAM = listOf(Color(0.88f, 0.18f, 0.22f), Color(0.2f, 0.45f, 0.95f), Color(0.95f, 0.65f, 0.15f), Color(0.6f, 0.3f, 0.85f))
