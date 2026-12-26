@@ -12,3 +12,4 @@ build/
 .kotlin/
 node_modules/
 /render-out/
+__pycache__/
