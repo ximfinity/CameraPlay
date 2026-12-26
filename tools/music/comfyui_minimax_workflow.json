@@ -1,0 +1,21 @@
+{
+  "1": {
+    "class_type": "MiniMaxMusic3",
+    "inputs": {
+      "caption": "{{CAPTION}}",
+      "lyrics": "{{LYRICS}}",
+      "duration": "{{DURATION}}",
+      "bpm": "{{BPM}}",
+      "seed": "{{SEED}}",
+      "steps": 30,
+      "cfg": 5.0
+    }
+  },
+  "2": {
+    "class_type": "SaveAudio",
+    "inputs": {
+      "filename_prefix": "{{FILENAME_PREFIX}}",
+      "audio": ["1", 0]
+    }
+  }
+}

@@ -315,6 +315,8 @@ core/   Platform-independent Kotlin (builds and tests on any JVM)
   audio/    Real-time SoundMixer, synthesized Sfx & musical notes, Ambience, BeatTracker (live BPM & beat lock)
 app/    Android shell: CameraX + Camera2 wide lens, ML Kit pose, GLSurfaceView, TvPresentation, AudioBeatDetector, MediaPlayer, Prefs
   src/main/assets/shaders/   saber.frag, racer.frag, goalie.frag, knight.frag, ballpark.frag, temple.frag, dance.frag, mirror.frag, ...
+  src/main/assets/music/     10 high-BPM stereo OGG soundtracks (Beat Slasher, Dance Party, Turbo Kart)
+tools/music/                 Local ComfyUI + MiniMax Music 3 MCP soundtrack generator & prompt manifest
 tools/render/replay.js       Replays recorded GL logs in headless Chromium WebGL2 -> PNG
 ```
 
@@ -323,6 +325,20 @@ tools/render/replay.js       Replays recorded GL logs in headless Chromium WebGL
 ```bash
 ./gradlew :core:test assembleDebug        # all JVM game tests + Android debug APK
 CORE_ONLY=1 ./gradlew :core:test          # core tests only on any machine with JDK 17+
+```
+
+### Regenerating soundtracks locally with ComfyUI + MiniMax MCP
+
+Replace any or all 10 bundled tracks (`app/src/main/assets/music/*.ogg`) using your own local
+**ComfyUI + MiniMax Music 3** Streamable HTTP / SSE MCP server (with automatic direct ComfyUI REST
+fallback on port `8188`). See [`tools/music/README.md`](tools/music/README.md) for all flags:
+
+```bash
+# Inspect your local MCP server tools & schemas
+python3 tools/music/generate_comfy_minimax.py --mcp-url http://127.0.0.1:8080/mcp --inspect
+
+# Generate all 10 high-BPM tracks -> app/src/main/assets/music/*.ogg
+python3 tools/music/generate_comfy_minimax.py --mcp-url http://127.0.0.1:8080/mcp
 ```
 
 Bot playtests feed realistic ML Kit-style poses through the real engine across all 12 games, modes,

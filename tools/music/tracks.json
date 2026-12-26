@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "description": "High-BPM MiniMax Music 3 soundtrack manifest for OpenPlay (Beat Slasher 3D, Dance Party!, Turbo Kart 3D). Captions follow the 3-section MiniMax Music 3 format: Global Metadata, Vocal/Lead Details, and Arrangement.",
+  "output_dir": "app/src/main/assets/music",
+  "tracks": [
+    {
+      "id": "saber_cyber",
+      "game": "Beat Slasher 3D",
+      "title": "Cyber Pulse",
+      "asset": "saber_cyber.ogg",
+      "bpm": 138,
+      "key": "D minor",
+      "duration": 62,
+      "seed": 13801,
+      "caption": "Global Metadata: High-energy cyberpunk synthwave and electro house arcade rhythm anthem, 138 BPM, D minor, euphoric neon futuristic mood, crisp punchy four-on-the-floor kick, driving octave analog Moog bassline, wide detuned 7-voice supersaw chords, 909 handclaps, sparkling 16th-note cyberpunk arpeggios, tight sidechain pumping, clean modern festival master. Vocal Details: Crisp energetic electronic vocal chops and bright catchy synth-pop hooks, upbeat family-friendly vibe. Arrangement: [Intro] driving octave bass and neon arp filter sweep, [Verse] punchy beat and glowing synth hook, [Pre-Chorus] rising snare roll and shimmering sweep, [Chorus] massive euphoric supersaw drop with soaring lead melody, [Bridge] glowing neon arpeggio break, [Outro] high-energy rhythm climax ready to loop.",
+      "lyrics": "[Intro]\n(Neon synth pulse, rising energy)\n\n[Verse]\nLights flash across the midnight floor\nDual blades ignite, we want some more\nStep to the rhythm, feel the bass\nElectric neon fills the space\n\n[Pre-Chorus]\nHands up high, the beat is climbing fast\nTurn up the glow, let the rhythm blast\n\n[Chorus]\nCyber pulse, slice through the night\nCyan and pink in neon light\nFaster now, lock on the beat\nCyber pulse from head to feet\n\n[Bridge]\n(Shimmering cyberpunk synth arpeggio solo)\n\n[Chorus]\nCyber pulse, slice through the night\nCyan and pink in neon light\n\n[Outro]\n(Clean punchy drum and synth cadence)"
+    },
+    {
+      "id": "saber_hyper",
+      "game": "Beat Slasher 3D",
+      "title": "Hyper Drift",
+      "asset": "saber_hyper.ogg",
+      "bpm": 152,
+      "key": "F minor",
+      "duration": 60,
+      "seed": 15202,
+      "caption": "Global Metadata: High-BPM future bass and hyperpop EDM festival banger, 152 BPM, F minor, exhilarating playful electric energy, snappy trap-EDM kick and crisp snare hits, bouncy sub-bass slides, shimmering pitch-bent lead synths, lush LFO-wobbling supersaw chord swells, sparkling chiptune bell arpeggios, ultra-clean loud modern EDM mix. Vocal Details: Bright upbeat playful hyperpop vocal hooks, joyful energetic delivery, family-friendly. Arrangement: [Intro] sparkling bell arps and bouncy kick, [Verse] snappy groove with playful synth hook, [Pre-Chorus] rapid snare roll build and bright riser, [Chorus] explosive colorful future bass supersaw drop, [Outro] crisp rhythmic resolve.",
+      "lyrics": "[Intro]\n(Sparkling chiptune arpeggios and crisp percussion)\n\n[Verse]\nJumping lasers in the arcade sky\nEvery rhythm cube goes flying by\nLeft and right we strike in time\nWatch the glowing combo climb\n\n[Pre-Chorus]\nThree, two, one, the turbo drops\nHyper beat that never stops\n\n[Chorus]\nHyper drift into the stars\nNeon rhythm taking us so far\nFeel the bounce, ignite the light\nHyper drift all through the night\n\n[Bridge]\n(Playful chopped synth melody and sub-bass bounce)\n\n[Chorus]\nHyper drift into the stars\nNeon rhythm taking us so far\n\n[Outro]\n(Crisp high-energy future bass finale)"
+    },
+    {
+      "id": "saber_overdrive",
+      "game": "Beat Slasher 3D",
+      "title": "Neon Overdrive",
+      "asset": "saber_overdrive.ogg",
+      "bpm": 170,
+      "key": "A minor",
+      "duration": 58,
+      "seed": 17003,
+      "caption": "Global Metadata: Adrenaline-pumping liquid drum and bass and cyberpunk rave anthem, 170 BPM, A minor, heroic unstoppable futuristic mood, crisp fast breakbeat drums with snappy high snare and sizzling 16th-note rides, warm growling Reese bassline, luminous cyber-trance piano and synth arpeggios, soaring heroic synth brass lead, pristine club-ready master. Vocal Details: Instrumental with brief euphoric vocoder ad-libs and soaring lead synth melody. Arrangement: [Intro] atmospheric neon pad and rolling breakbeat buildup, [Verse] fast liquid DnB groove and Reese bass, [Pre-Chorus] rapid snare fill and synth riser, [Chorus] full-power euphoric liquid DnB drop with soaring octave lead, [Outro] tight breakbeat turnaround.",
+      "lyrics": "[Intro]\n[Instrumental]\n\n[Verse]\n[Instrumental]\n\n[Pre-Chorus]\nOverdrive! Ready to fly!\n\n[Chorus]\n[Instrumental]\n(Soaring euphoric liquid drum and bass synth anthem)\n\n[Bridge]\n[Instrumental]\n\n[Chorus]\nNeon overdrive!\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+    },
+    {
+      "id": "dance_disco",
+      "game": "Dance Party!",
+      "title": "Nu-Disco Pop",
+      "asset": "dance_disco.ogg",
+      "bpm": 128,
+      "key": "E minor",
+      "duration": 65,
+      "seed": 12804,
+      "caption": "Global Metadata: Infectious nu-disco pop and French house dancefloor hit, 128 BPM, E minor, joyful bright party mood, groovy funky slap-and-octave bassline, crisp rhythm guitar strums, sparkling electric piano and house piano stabs, lush disco strings, four-on-the-floor kick with snappy stereo handclaps on beats 2 and 4, polished radio-ready pop mix. Vocal Details: Catchy joyful upbeat pop vocals with fun dance-floor callouts, kid-friendly and super danceable. Arrangement: [Intro] funky bass and disco claps, [Verse] groovy guitar and bouncy pop hook, [Pre-Chorus] rising disco string sweep, [Chorus] explosive hands-in-the-air nu-disco chorus with sparkling synths, [Outro] funky bass turnaround.",
+      "lyrics": "[Intro]\n(Funky disco bassline and handclaps)\n\n[Verse]\nStep onto the glowing floor tonight\nMirror ball is spinning super bright\nMove your shoulders, clap your hands in time\nEverybody ready for the shine\n\n[Pre-Chorus]\nReach up high and strike a pose\nFeel the rhythm as it grows\n\n[Chorus]\nDance party, light up the room\nSpin around to the disco boom\nHands up high, groove side to side\nRide that funky neon tide\n\n[Bridge]\n(Funky slap bass and disco strings groove)\n\n[Chorus]\nDance party, light up the room\nSpin around to the disco boom\n\n[Outro]\n(Upbeat clap and bass groove)"
+    },
+    {
+      "id": "dance_funky",
+      "game": "Dance Party!",
+      "title": "K-Pop Bounce",
+      "asset": "dance_funky.ogg",
+      "bpm": 134,
+      "key": "G minor",
+      "duration": 62,
+      "seed": 13405,
+      "caption": "Global Metadata: High-energy K-pop electro-funk and bubblegum dance anthem, 134 BPM, G minor, playful confident celebratory mood, super bouncy syncopated funk bass, punchy horn-synth brass stabs, sparkling bell-pluck hooks, crisp dance-pop drums with snare fills, dynamic call-and-response dance break, bright polished chart-pop production. Vocal Details: Energetic playful upbeat pop vocals with rhythmic chants and bright harmonies, completely family-friendly. Arrangement: [Intro] punchy brass stab and funky bass drop-in, [Verse] bouncy groove and catchy melodic line, [Pre-Chorus] playful rising build, [Chorus] ultra-catchy K-pop hook with brass hits and sparkling synths, [Bridge] funky clap-along dance break, [Outro] snappy upbeat finish.",
+      "lyrics": "[Intro]\nHey! Let's go! Bounce to the beat!\n\n[Verse]\nLeft hand up, now spin it right\nSpotlights flashing crazy bright\nPop and lock, don't miss a beat\nEverybody jumping off their feet\n\n[Pre-Chorus]\nReady set, here comes the drop\nBounce it up and never stop\n\n[Chorus]\nJump, jump, feel that funky bounce\nEvery move and rhythm counts\nHands up high, strike a star pose\nParty glowing everywhere we go\n\n[Bridge]\nClap! Clap! Move it left and right!\n(Punchy brass synth dance break)\n\n[Chorus]\nJump, jump, feel that funky bounce\nEvery move and rhythm counts\n\n[Outro]\n(Snappy brass and funk bass finale)"
+    },
+    {
+      "id": "dance_electro",
+      "game": "Dance Party!",
+      "title": "Electro Party",
+      "asset": "dance_electro.ogg",
+      "bpm": 144,
+      "key": "C minor",
+      "duration": 60,
+      "seed": 14406,
+      "caption": "Global Metadata: Euphoric big-room festival eurodance and happy rave party anthem, 144 BPM, C minor, massive joyful hands-in-the-air energy, pounding four-on-the-floor kick, pumping offbeat sidechain bass, classic bright eurodance rave piano chords, huge anthemic supersaw festival lead, crisp snare roll builds, vibrant wide stereo mix. Vocal Details: Uplifting celebratory pop-dance chorus hook with bright energetic delivery, family-friendly fun. Arrangement: [Intro] pumping kick and rave piano chords, [Verse] driving beat and catchy hook, [Pre-Chorus] 4-bar festival snare roll and white-noise riser, [Chorus] colossal euphoric supersaw dance anthem drop, [Outro] energetic beat climax.",
+      "lyrics": "[Intro]\n(Bright eurodance piano chords and pumping kick)\n\n[Verse]\nTurn the speakers all the way to ten\nCount the rhythm, let the show begin\nLaser beams are painting up the sky\nJump together, reach your hands up high\n\n[Pre-Chorus]\nFaster now, feel the beat collide\nOpen up the floor and come alive\n\n[Chorus]\nElectro party, shake the floor\nSpin and jump and ask for more\nNeon rainbow shining bright\nWe're the superstars tonight\n\n[Bridge]\n(Euphoric festival piano and supersaw breakdown)\n\n[Chorus]\nElectro party, shake the floor\nSpin and jump and ask for more\n\n[Outro]\n(Punchy festival beat cadence)"
+    },
+    {
+      "id": "racer_coast",
+      "game": "Turbo Kart 3D",
+      "title": "Sunset Coast",
+      "asset": "racer_coast.ogg",
+      "bpm": 146,
+      "key": "A minor / C major",
+      "duration": 60,
+      "seed": 14607,
+      "caption": "Global Metadata: Exhilarating arcade kart-racing tropical brass-funk fusion, 146 BPM, bright sunny C major and A minor, joyful high-speed summer beach adventure vibe, snappy jazz-funk slap bass, bold triumphant brass horn fanfare melody, sparkling steel drum and marimba counter-melodies, tight energetic arcade rock-funk drums, crisp bright Nintendo-arcade fusion production. Vocal Details: Pure instrumental with celebratory horn hooks and breezy synth leads. Arrangement: [Intro] punchy horn fanfare and driving funk beat, [Verse] soaring brass melody over slap bass and marimba, [Chorus] triumphant high-energy sunshine racing theme with full brass and electric piano, [Bridge] playful steel-drum solo break, [Outro] upbeat turnaround.",
+      "lyrics": "[Intro]\n[Instrumental]\n\n[Verse]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n(Triumphant sunny brass-funk kart racing melody with tropical steel drums)\n\n[Bridge]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+    },
+    {
+      "id": "racer_canyon",
+      "game": "Turbo Kart 3D",
+      "title": "Canyon Rush",
+      "asset": "racer_canyon.ogg",
+      "bpm": 156,
+      "key": "E minor",
+      "duration": 58,
+      "seed": 15608,
+      "caption": "Global Metadata: High-octane arcade turbo synth-rock and desert rally racer anthem, 156 BPM, E minor, bold thrilling adventurous adrenaline, crunchy overdriven electric guitar power-chord riffs, soaring stadium shred lead guitar and synth unison melody, driving double-kick rock drums, punchy rock bassline, crisp modern arcade soundtrack mix. Vocal Details: Pure instrumental with heroic electric guitar and synth leads. Arrangement: [Intro] revving crunchy guitar riff and pounding rock drums, [Verse] fast driving rally groove, [Pre-Chorus] ascending power-chord build and drum fill, [Chorus] triumphant high-speed desert rally guitar anthem, [Bridge] blistering melodic guitar solo, [Outro] high-energy rock cadence.",
+      "lyrics": "[Intro]\n[Instrumental]\n\n[Verse]\n[Instrumental]\n\n[Pre-Chorus]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n(Soaring high-speed desert rally electric guitar and synth anthem)\n\n[Solo]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+    },
+    {
+      "id": "racer_tokyo",
+      "game": "Turbo Kart 3D",
+      "title": "Neon Tokyo",
+      "asset": "racer_tokyo.ogg",
+      "bpm": 164,
+      "key": "F# minor",
+      "duration": 56,
+      "seed": 16409,
+      "caption": "Global Metadata: Blistering classic Japanese arcade Eurobeat midnight drift racing anthem, 164 BPM, F# minor, unstoppable exhilarating night-highway speed, iconic blazing octave synth-brass sabi riff, hyper-fast 16th-note octave synth bassline, crisp four-on-the-floor Eurobeat kick with snappy gated snare and galloping hi-hats, bright electric guitar accents, high-impact retro-modern arcade master. Vocal Details: Energetic Eurobeat chorus hook or crisp synth-brass lead, exciting kid-friendly racing lyrics. Arrangement: [Intro] iconic blazing Eurobeat synth-brass riff, [Verse] rapid-fire driving rhythm and melodic build, [Pre-Chorus] rising tension and snare fill, [Chorus] explosive Eurobeat midnight drift anthem, [Bridge] turbo synth-brass solo, [Outro] blazing riff reprise.",
+      "lyrics": "[Intro]\n(Blazing Japanese Eurobeat synth-brass riff)\n\n[Verse]\nCity lights are blurring into gold\nMidnight highway stories to be told\nSpin the wheel and carve the neon curve\nTurbo engine got the speed to burn\n\n[Pre-Chorus]\nNitro gauge is glowing bright and blue\nHit the boost and watch us rocket through\n\n[Chorus]\nNeon Tokyo, flying like a star\nDrifting through the skyline in our turbo car\nFull speed ahead, blazing through the night\nNeon Tokyo, chasing down the light\n\n[Solo]\n(Blistering 164 BPM Eurobeat synth-brass solo)\n\n[Chorus]\nNeon Tokyo, flying like a star\nDrifting through the skyline in our turbo car\n\n[Outro]\n(Iconic Eurobeat brass riff finale)"
+    },
+    {
+      "id": "racer_blitz",
+      "game": "Turbo Kart 3D",
+      "title": "Boost Blitz",
+      "asset": "racer_blitz.ogg",
+      "bpm": 174,
+      "key": "D minor",
+      "duration": 55,
+      "seed": 17410,
+      "caption": "Global Metadata: Relentless hyper-speed futuristic arcade drum and bass and F-Zero turbo racing soundtrack, 174 BPM, D minor, maximum-velocity exhilarating victory rush, rapid-fire crisp DnB breakbeats, roaring modulated neuro-Reese bass sweeps, scorching bright FM synth lead melodies, sparkling turbo laser arpeggios, huge punchy futuristic racing mix. Vocal Details: Pure instrumental with blistering futuristic synth leads. Arrangement: [Intro] supersonic riser and rapid breakbeat launch, [Verse] hyper-fast futuristic synth melody, [Pre-Chorus] turbo snare roll and sweep, [Chorus] maximum-velocity arcade drum and bass climax, [Bridge] soaring arpeggio boost section, [Outro] unstoppable high-speed turnaround.",
+      "lyrics": "[Intro]\n[Instrumental]\n\n[Verse]\n[Instrumental]\n\n[Pre-Chorus]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n(Maximum-velocity 174 BPM futuristic arcade drum and bass anthem)\n\n[Bridge]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+    }
+  ]
+}
