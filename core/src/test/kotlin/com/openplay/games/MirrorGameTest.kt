@@ -21,7 +21,7 @@ class MirrorGameTest {
 
         val i = h.engine.games.indexOfFirst { it.id == "mirror" }
         assertTrue("mirror game registered", i >= 0)
-        assertEquals("all 8 games fill the 4x2 grid", 8, h.engine.games.size)
+        assertEquals("all 12 games fill the 4x3 grid", 12, h.engine.games.size)
 
         val b = h.engine.home.tileBox(i)
         h.explorer.script = { point((b[0] + b[2]) / 2f, (b[1] + b[3]) / 2f, h.aspect) }

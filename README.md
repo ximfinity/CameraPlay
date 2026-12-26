@@ -1,32 +1,33 @@
-# OpenPlay ⚾💃🪞
+# OpenPlay ⚾💃🪞⚔️
 
-**8 camera-tracked active TV games for kids aged 5 to 12**, running on an Android phone and shown on the
-TV. The phone sits by the TV with its camera facing the room (using the **wide 0.5× rear / 0.7× front
-lens** by default so players standing closer stay fully in view); ML Kit pose detection follows the
-player's whole body on-device, and the game reacts to real swings, jumps, dances, and reaches.
-Nothing is ever recorded, stored, or sent anywhere: camera frames stay 100% on the phone.
+**12 camera-tracked active TV games for kids aged 5 to 12** — including **4 ray-traced 3D motion
+games** — running on an Android phone and shown on the TV. The phone sits by the TV with its camera
+facing the room (using the **wide 0.5× rear / 0.7× front lens** by default so players standing closer
+stay fully in view); ML Kit pose detection follows the player's whole body on-device, and the game
+reacts to real swings, saber slashes, kart steering, diving saves, sword & shield blocks, jumps, and
+dances. Nothing is ever recorded, stored, or sent anywhere: camera frames stay 100% on the phone.
 
 Built on the same engine ideas as [PhantomFloor](https://github.com/ximfinity/expert-tribble):
-a platform-independent Kotlin core (frame loop, 8 games, procedural GLSL shaders, synthesized
-sound) behind a small GL facade, with a thin Android shell for CameraX, ML Kit pose tracking,
-TV presentation, and local music playback.
+a platform-independent Kotlin core (frame loop, 12 games, ray-traced procedural GLSL ES 3.00 shaders,
+synthesized sound) behind a small GL facade, with a thin Android shell for CameraX, ML Kit pose
+tracking, TV presentation, and local music playback.
 
-| 8-Game Home Screen | Batter Up! Start (Difficulty & Modes) |
+| 12-Game Home Screen (4×3 Grid) | Neon Beat Slasher 3D |
 |---|---|
-| ![home](docs/screenshots/28_home_eight_games.jpg) | ![title](docs/screenshots/01_title.jpg) |
-| **Dance Party! (Live Spotify BPM & Beat Gauges)** | **Silly Mirrors (Diagonal Time-Warp Scan)** |
-| ![dance](docs/screenshots/38_dance_spotify_live.jpg) | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) |
+| ![home](docs/screenshots/28_home_twelve_games.jpg) | ![saber](docs/screenshots/47_saber_playing.jpg) |
+| **Turbo Kart Racer 3D (Neon Tokyo)** | **Dragon Knight 3D (Dragon Boss)** |
+| ![racer tokyo](docs/screenshots/49_racer_tokyo.jpg) | ![dragon knight](docs/screenshots/51_knight_dragon.jpg) |
 
 *All screenshots are rendered from the real GLSL ES 3.00 shaders in headless WebGL2 while scripted
 bots play (`tools/render`, see below).*
 
 ## Hands-free menus, positions & exit gesture
 
-- **Home screen**: **raise a hand** and a glowing hand cursor follows it across the 4×2 grid;
+- **Home screen**: **raise a hand** and a glowing hand cursor follows it across the 4×3 grid;
   **hold it over any game** until its ring fills (or tap on the phone).
 - **Pre-game Difficulty & Modes**: every game lets you pick **Rookie (5–7)**, **All-Star (8–10)**,
-  or **Pro (11–12+)** — plus gameplay modes or music tracks where available — right on its start
-  screen by hovering your hand or tapping, before raising both hands to start.
+  or **Pro (11–12+)** (where skill levels apply) — plus gameplay modes, circuits, or music tracks —
+  right on its start screen by hovering your hand or tapping, before raising both hands to start.
 - **Best position guides**: every game's start screen displays tailored standing/facing instructions
   and repeats them during the 3-2-1 countdown.
 - **Hands-free exit anytime**: **cross both arms in an X across your chest** and hold for ~1.8 s
@@ -37,9 +38,67 @@ bots play (`tools/render`, see below).*
 |---|---|
 | ![exit gesture](docs/screenshots/39_exit_gesture.jpg) | ![off to the side](docs/screenshots/02b_off_to_the_side.jpg) |
 
-## The 8 games
+## The 12 games
 
-### 1. Batter Up! (4 Modes)
+### 1. Beat Slasher 3D (Cyberpunk Rhythm Sabers + Live Spotify BPM Lock)
+
+Step into a ray-traced 3D cyberpunk neon tunnel with a glossy wet-mirror floor reflecting hexagonal
+light arches, audio-reactive twin skyscraper EQ towers, and sweeping volumetric ceiling lasers!
+Wield a **Cyan left saber** and **Magenta right saber** to slice approaching directional 3D cubes
+and golden star orbs on the beat while ducking or sidestepping red laser walls.
+
+- **Cyber Pulse (116 BPM)**, **Neon Drive (128 BPM)**, and **Hyper Synth (142 BPM)** — 3 built-in
+  synthwave tracks synced to the cube chart and laser show.
+- **My Music (Spotify / YouTube Music / Local MP3)** — Locks live onto any song playing in the room
+  using the on-device beat & tempo tracker (`AudioBeatDetector`), spawning beats directly to your
+  real music!
+
+### 2. Turbo Kart 3D (Motion Kart Racing — 3 Scenic Circuits + Boost Blitz)
+
+Hold an invisible **steering wheel** with both hands (tilt hands or lean left/right to carve turns!),
+sweep through golden coin arcs and glowing cyan boost pads, weave past rival karts, and **raise
+both hands high** when your meter fills to fire **NITRO BOOST!** with twin plasma exhaust flames
+and radial speed lines!
+
+- **Sunset Coast** — Sweeping coastal highway beside turquoise ocean waves, arched tropical palms,
+  and a glowing sunset sky.
+- **Canyon Rush** — Red-rock desert mesas, golden dust haze, and sweeping switchbacks.
+- **Neon Tokyo** — Midnight cyberpunk highway with a glowing synthwave moon, illuminated skyscraper
+  skyline, and neon light pylons.
+- **Boost Blitz** — 60-second turbo coin & nitro rush with extra boost pads!
+
+| Beat Slasher 3D | Turbo Kart 3D (Sunset Coast) |
+|---|---|
+| ![saber](docs/screenshots/47_saber_playing.jpg) | ![racer coast](docs/screenshots/48_racer_coast.jpg) |
+
+### 3. Super Goalie 3D (Twilight Championship Stadium Penalty Defense)
+
+Stand inside a 3D goal frame looking out across a ray-traced twilight championship pitch with
+mowed grass stripes, crisp chalk lines, a two-tier cheering crowd with camera flashes, and towering
+volumetric floodlights. Watch the 3D striker wind up and blast **Power Shots**, **Curveballs**,
+**Chip Lobs**, and blazing **2× Fireballs** — stretch, step, jump, or dive with glowing goalkeeper
+gloves to punch shots back onto the field!
+
+- **10 Kicks** (World Cup shootout), **Survival** (3 lives, faster every save), and **Fireball Blitz**
+  (60 s rapid-fire barrage packed with 2× Fireballs).
+
+### 4. Dragon Knight 3D (First-Person Castle Sword & Shield Defense)
+
+Defend a ray-traced twilight medieval castle courtyard complete with wet cobblestones, glowing floor
+runes, crenelated stone walls, arched gothic watchtowers, royal banners, and flickering torches:
+
+- **Right arm**: swing your radiant **Excalibur broadsword** to slash charging 3D Goblin Raiders.
+- **Left arm**: raise your hand to summon the glowing sapphire **Aegis Rune Shield** and **reflect
+  Dragon Fireballs straight back** into the hovering Crimson Fire Dragon boss!
+- **Duck**: crouch under fiery Dragon flame waves!
+- **Castle Defense** (65 s siege), **Dragon Boss** (drain the Crimson Dragon's HP bar to claim
+  victory!), and **Endless Siege** (5-heart survival gauntlet).
+
+| Super Goalie 3D | Dragon Knight 3D |
+|---|---|
+| ![goalie](docs/screenshots/50_goalie_save.jpg) | ![knight](docs/screenshots/51_knight_dragon.jpg) |
+
+### 5. Batter Up! (4 Modes)
 
 Batter Up! includes **4 selectable modes** right on the start screen (each with its own high scores
 and custom scoreboard HUD):
@@ -76,7 +135,7 @@ filter). The pitcher mixes four named pitches:
 | All-Star | 8–10 | adds curveballs, 3 in 4 are strikes | timing (±0.2 s) **and** bat height |
 | Pro | 11–12+ | all four pitches, more balls to lay off | tighter timing (±0.14 s) and height, no ring, quicker fielders |
 
-### 2. Dance Party! (4 Music Modes + Live Beat & Tempo DJ Gauges)
+### 6. Dance Party! (4 Music Modes + Live Beat & Tempo DJ Gauges)
 
 A cartoon dance coach grooves on a neon concert stage — complete with twin spinning mirror disco
 balls, 6 sweeping volumetric spotlights, thumping speaker towers, a 24-band reactive LED equalizer
@@ -103,7 +162,7 @@ audio spectrum VU meter**:
 | **Built-in Track Neon Concert Stage** | **Hands-free X-arms exit** |
 | ![dance playing](docs/screenshots/37_dance_playing.jpg) | ![exit gesture](docs/screenshots/39_exit_gesture.jpg) |
 
-### 3. Silly Mirrors (27 Camera Tricks + Hands-Free Auto-Cycle)
+### 7. Silly Mirrors (27 Camera Tricks + Hands-Free Auto-Cycle)
 
 A full-screen hands-free funhouse mirror, freeze-frame Time-Warp Scan studio, live Emoji Face booth,
 and wild camera lens playground with **27 interactive effects** across 4 modes (automatically switching
@@ -135,7 +194,7 @@ across all 27 effects) → **`Auto: OFF`** (`Manual`), alongside **`< Prev`**, *
 | **Diagonal Time-Warp Scan** | **Live Emoji Face (Laughing Cry)** |
 | ![time warp](docs/screenshots/43_mirror_time_warp.jpg) | ![emoji](docs/screenshots/44_mirror_emoji_laugh.jpg) |
 
-### 4. Temple Quest (Full Quest or Single Stage)
+### 8. Temple Quest (Full Quest or Single Stage)
 
 A jungle adventure in four timed challenges — play the **Full Quest** or jump straight into
 **River**, **Climb**, **Boulders**, or **Statue** from the start screen or Settings:
@@ -151,7 +210,7 @@ A jungle adventure in four timed challenges — play the **Full Quest** or jump 
 |---|---|---|
 | ![river](docs/screenshots/22_temple_river.jpg) | ![boulders](docs/screenshots/24_temple_boulders.jpg) | ![monkey](docs/screenshots/25_temple_monkey_build.jpg) |
 
-### 5. Bubble Pop (60s Rush · 90s Long · Chill Pop)
+### 9. Bubble Pop (60s Rush · 90s Long · Chill Pop)
 
 Bubbles drift up over a sunny meadow with fluttering butterflies and sunlit pollen motes — pop them
 with glowing hand halos for rainbow splash rings! Choose **60s Rush**, **90s Long**, or endless
@@ -160,20 +219,20 @@ quick pops build a combo.
 
 ![bubble pop](docs/screenshots/27_bubble_pop.jpg)
 
-### 6. Hoop Shot (60s Arcade · 10 Shots · Moving Hoop)
+### 10. Hoop Shot (60s Arcade · 10 Shots · Moving Hoop)
 
 Hold the ball at your chest, then **push both hands up toward the hoop** to shoot. Choose **60s
 Arcade**, a **10 Shots** shootout contest, or **Moving Hoop** (gliding backboard on every level).
 Hit 3+ in a row to go **ON FIRE!** with blazing shot trails and a fiery hoop aura.
 
-### 7. Fruit Chop (Classic · Zen · Frenzy)
+### 11. Fruit Chop (Classic · Zen · Frenzy)
 
 Fruit flies up from below — **swipe your hands fast** with neon katana blade trails to slice it in
 half with juicy splash bursts! Choose **Classic**, **Zen (No Cactus)** for pure fruit slicing with
 zero cactus penalties, or **Frenzy** for rapid multi-fruit waves and extra orbiting-star golden
 fruit.
 
-### 8. Mini Golf (Standard · Full 6 Holes · Quick 3 Holes)
+### 12. Mini Golf (Standard · Full 6 Holes · Quick 3 Holes)
 
 Top-down holes with checkerboard mowed putting turf, 3D-beveled brass-bolted timber rails, walls,
 and sliding gates. Choose **Standard**, **Full 6 Holes** (on any level), or **Quick 3 Holes**.
@@ -204,14 +263,17 @@ Global camera & sound settings include:
 
 ## Game art
 
-Cartoon art lives in `app/src/main/assets/art/` as palette-compressed transparent PNG sprites and
-16:9 JPEG backdrops. Delete any asset and the game falls back cleanly to procedural GLSL shapes.
-Each screen frees its textures on exit so only one screen's art stays in memory at a time.
+Cartoon art and 3D hero sprites live in `app/src/main/assets/art/` as palette-compressed transparent
+PNG sprites and 16:9 JPEG backdrops. Delete any asset and the game falls back cleanly to procedural
+GLSL shapes. Each screen frees its textures on exit so only one screen's art stays in memory at a time.
 
 | file | where |
 |---|---|
-| `logo_openplay`, `bg_home`, `tile_*` (all 8 games), `hand_cursor` | home screen and hand cursor |
+| `logo_openplay`, `bg_home`, `tile_*` (all 12 games), `hand_cursor` | home screen and hand cursor |
 | `trophy`, `medal` | game-over screen (medal for a new high score) |
+| `kart_player`, `kart_rival` | Turbo Kart 3D |
+| `soccer_ball`, `goalie_glove` | Super Goalie 3D |
+| `dragon_boss`, `goblin_raider`, `knight_shield` | Dragon Knight 3D |
 | `pitcher`, `fielder`, `target_50`, `target_100`, `target_200`, `target_300` | Batter Up! |
 | `bg_idol`, `bg_river`, `bg_climb`, `idol_*`, `gem`, `rock`, `log`, `raft`, `croc`, `handhold` | Temple Quest |
 | `bg_meadow` | Bubble Pop |
@@ -219,8 +281,8 @@ Each screen frees its textures on exit so only one screen's art stays in memory 
 | `bg_fruit`, `fruit_melon`, `fruit_orange`, `fruit_apple`, `fruit_lemon`, `fruit_golden`, `cactus_ball` | Fruit Chop |
 | `bg_golf`, `golf_flag` | Mini Golf |
 
-Moving scenes and camera effects (`ballpark.frag`, `temple.frag`, `dance.frag`, `mirror.frag`) use
-live procedural GLSL ES 3.00 shaders.
+Moving 3D worlds and camera effects (`saber.frag`, `racer.frag`, `goalie.frag`, `knight.frag`,
+`ballpark.frag`, `temple.frag`, `dance.frag`, `mirror.frag`) use live procedural GLSL ES 3.00 shaders.
 
 ## Setup
 
@@ -242,12 +304,13 @@ core/   Platform-independent Kotlin (builds and tests on any JVM)
   engine/   GameEngine (frame loop, pause, input), GameSettings, TouchInput
   pose/     BodyPose, PoseSmoother (One Euro), BodyMapper, HandCursor, SwingDetector, PoseCoach
   three/    Vec3, Camera3D (shared with ray-traced shaders)
-  games/    Screen, HomeScreen (8-game 4x2 grid), CameraGame (start pills, positions, X-arms exit),
+  games/    Screen, HomeScreen (12-game 4x3 grid), CameraGame (start pills, positions, X-arms exit),
+            saber/ (3D rhythm sabers), racer/ (3D kart racing), goalie/ (3D penalty saves), knight/ (3D sword & shield),
             baseball/ (4 modes), temple/, bubbles/, hoops/, fruit/, golf/, dance/ (4 songs), mirror/ (27 tricks)
   gl/       GLES 3.0 facade, instanced SpriteBatch, TextRenderer, ImageRenderer
   audio/    Real-time SoundMixer, synthesized Sfx & musical notes, Ambience, BeatTracker (live BPM & beat lock)
 app/    Android shell: CameraX + Camera2 wide lens, ML Kit pose, GLSurfaceView, TvPresentation, AudioBeatDetector, MediaPlayer, Prefs
-  src/main/assets/shaders/   ballpark.frag, temple.frag, meadow.frag, dance.frag, mirror.frag, menu.frag, shape.frag, ...
+  src/main/assets/shaders/   saber.frag, racer.frag, goalie.frag, knight.frag, ballpark.frag, temple.frag, dance.frag, mirror.frag, ...
 tools/render/replay.js       Replays recorded GL logs in headless Chromium WebGL2 -> PNG
 ```
 
@@ -258,7 +321,7 @@ tools/render/replay.js       Replays recorded GL logs in headless Chromium WebGL
 CORE_ONLY=1 ./gradlew :core:test          # core tests only on any machine with JDK 17+
 ```
 
-Bot playtests feed realistic ML Kit-style poses through the real engine across all 8 games, modes,
+Bot playtests feed realistic ML Kit-style poses through the real engine across all 12 games, modes,
 and difficulties. To render screenshots locally with the real shaders:
 
 ```bash
@@ -272,8 +335,8 @@ GitHub Actions (`.github/workflows/build.yml`) runs all tests, renders screensho
 
 ## More game ideas for 5–12 year olds
 
-- **Goalie**: dive and stretch to block soccer shots (hands and body as the save area).
+- **Sky Wings**: spread your arms like a glider and bank through floating 3D sky rings.
+- **Shape Wall Dodge (Hole in the Wall)**: fit your body through cut-outs in approaching 3D walls.
 - **Jump the Rope / Hurdles**: jump detection from hip height on a colorful running track.
-- **Wall Dodge (Hole in the Wall)**: fit your body through cut-outs in approaching walls.
 - **Simon Says / Body Spelling**: form letters, numbers, and silly shapes with your body.
-- **Tennis / Ping-Pong**: rallies against a friendly robot, reusing the bat swing detector.
+- **Tennis / Ping-Pong**: 3D rallies against a friendly robot, reusing the bat swing detector.

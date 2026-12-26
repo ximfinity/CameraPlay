@@ -42,14 +42,16 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             val x0 = aspect / 2f - total / 2f + i * (w + gap)
             return floatArrayOf(x0, TILE_Y0, x0 + w, TILE_Y1)
         }
-        // A grid to the right of the camera window (bottom left). Use 4 columns for 7-8 games so tiles stay tall.
+        // A grid to the right of the camera window (bottom left). Use 4 columns for 7..12 games.
         val cols = if (n > 6) 4 else 3
         val rows = (n + cols - 1) / cols
-        val gap = if (cols >= 4) 0.025f else 0.03f
+        val gap = if (rows >= 3) 0.018f else if (cols >= 4) 0.025f else 0.03f
         val left = if (cols >= 4) GRID_X0_WIDE else GRID_X0
+        val y0 = if (rows >= 3) 0.035f else GRID_Y0
+        val y1Top = if (rows >= 3) 0.742f else GRID_Y1
         val availW = aspect - 0.035f - left
         val w = (availW - gap * (cols - 1)) / cols
-        val h = (GRID_Y1 - GRID_Y0 - gap * (rows - 1)) / rows
+        val h = (y1Top - y0 - gap * (rows - 1)) / rows
         val col = i % cols
         val row = i / cols
         // Center any shorter bottom row cleanly inside the grid area.
@@ -57,7 +59,7 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
         val rowW = itemsInRow * w + (itemsInRow - 1) * gap
         val rowLeft = left + (availW - rowW) / 2f
         val x0 = rowLeft + col * (w + gap)
-        val y1 = GRID_Y1 - row * (h + gap)
+        val y1 = y1Top - row * (h + gap)
         return floatArrayOf(x0, y1 - h, x0 + w, y1)
     }
 
@@ -92,12 +94,14 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
 
     override fun drawScreen() {
         val cx = aspect / 2f
+        val dense = games.size > 8
         val logo = imageAspect("logo_openplay")
+        val logoY = if (dense) 0.90f else 0.885f
         if (logo > 0f) {
-            val h = minOf(0.17f, aspect * 0.46f / logo)
-            shape(Shapes.GLOW, cx, 0.885f, h * 1.6f, 1f, 0.9f, 0.5f, 0.18f + 0.06f * sin(frame.time * 1.5f))
-            image("logo_openplay", cx, 0.885f + 0.006f * sin(frame.time * 1.2f), h)
-        } else label("OpenPlay", cx, 0.88f, 0.13f, 1f, 0.88f, 0.3f)
+            val h = minOf(if (dense) 0.145f else 0.17f, aspect * 0.46f / logo)
+            shape(Shapes.GLOW, cx, logoY, h * 1.6f, 1f, 0.9f, 0.5f, 0.18f + 0.06f * sin(frame.time * 1.5f))
+            image("logo_openplay", cx, logoY + 0.005f * sin(frame.time * 1.2f), h)
+        } else label("OpenPlay", cx, logoY, if (dense) 0.11f else 0.13f, 1f, 0.88f, 0.3f)
         val input = frame.input
         val advice = input.coach.advice
         val msg = when {
@@ -105,7 +109,7 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             input.cursor.active -> "Hold your hand over a game to play"
             else -> "Raise a hand to choose a game (or tap one)"
         }
-        label(msg, cx, 0.77f, 0.055f, 0.9f, 0.95f, 1f, 0.75f + 0.25f * sin(frame.time * 3f))
+        label(msg, cx, if (dense) 0.796f else 0.77f, if (dense) 0.041f else 0.055f, 0.9f, 0.95f, 1f, 0.75f + 0.25f * sin(frame.time * 3f))
 
         val compact = games.size > 6
         for (i in games.indices) {
@@ -120,18 +124,18 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             val grow = 1f + 0.04f * p
             val c = TILE_COLORS[i % TILE_COLORS.size]
             if (hot) shape(Shapes.GLOW, tx, ty, w * 0.75f, c[0], c[1], c[2], 0.5f)
-            panel(tx, ty, w * grow, h * grow, 0.032f, c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f, 0.92f, rim = 1f)
+            panel(tx, ty, w * grow, h * grow, if (dense) 0.024f else 0.032f, c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f, 0.92f, rim = 1f)
             // Picture on top, then the name and tagline; best score in the corner.
-            val picBottom = b[1] + 0.11f
-            val picTop = b[3] - 0.015f
+            val picBottom = b[1] + (if (dense) 0.068f else 0.11f)
+            val picTop = b[3] - (if (dense) 0.011f else 0.015f)
             val picY = (picBottom + picTop) / 2f
-            panel(tx, picY, w * 0.9f * grow, picTop - picBottom, 0.022f, c[0] * 0.75f, c[1] * 0.75f, c[2] * 0.75f, 0.9f)
+            panel(tx, picY, w * 0.9f * grow, picTop - picBottom, if (dense) 0.016f else 0.022f, c[0] * 0.75f, c[1] * 0.75f, c[2] * 0.75f, 0.9f)
             drawIcon(g.id, tx, picY, (picTop - picBottom) * 0.4f)
-            label(g.title, tx, b[1] + 0.078f, if (compact) 0.042f else 0.05f, 1f, 1f, 1f)
-            if (g.tagline.isNotEmpty()) label(g.tagline, tx, b[1] + 0.035f, if (compact) 0.021f else 0.028f, 0.85f, 0.9f, 1f, 0.85f)
-            if (g.best > 0) label("Best ${g.best}", b[2] - 0.068f, picTop - 0.025f, 0.024f, 1f, 0.9f, 0.5f, 0.9f)
+            label(g.title, tx, b[1] + (if (dense) 0.046f else 0.078f), if (dense) 0.030f else if (compact) 0.042f else 0.05f, 1f, 1f, 1f)
+            if (g.tagline.isNotEmpty()) label(g.tagline, tx, b[1] + (if (dense) 0.018f else 0.035f), if (dense) 0.0155f else if (compact) 0.021f else 0.028f, 0.85f, 0.9f, 1f, 0.85f)
+            if (g.best > 0) label("Best ${g.best}", b[2] - 0.062f, picTop - 0.020f, if (dense) 0.020f else 0.024f, 1f, 0.9f, 0.5f, 0.9f)
             // Fill bar along the bottom edge while the hand rests on it.
-            if (hot) capsule(b[0] + 0.025f, b[1] + 0.012f, b[0] + 0.025f + (w - 0.05f) * p, b[1] + 0.012f, 0.007f, 0.5f, 1f, 0.6f)
+            if (hot) capsule(b[0] + 0.022f, b[1] + 0.009f, b[0] + 0.022f + (w - 0.044f) * p, b[1] + 0.009f, 0.006f, 0.5f, 1f, 0.6f)
         }
     }
 
@@ -207,6 +211,28 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
                 val scanY = y + sin(t * 2.5f) * s * 0.55f
                 capsule(x - s * 0.62f, scanY, x + s * 0.62f, scanY, s * 0.045f, 0.2f, 0.95f, 1f, 0.95f, Shapes.GLOW_CAPSULE)
             }
+            "saber" -> {
+                capsule(x - s * 0.8f, y - s * 0.7f, x + s * 0.8f, y + s * 0.7f, s * 0.09f, 0.15f, 0.92f, 1f, 0.95f, Shapes.GLOW_CAPSULE)
+                capsule(x + s * 0.8f, y - s * 0.7f, x - s * 0.8f, y + s * 0.7f, s * 0.09f, 1f, 0.22f, 0.78f, 0.95f, Shapes.GLOW_CAPSULE)
+                shape(Shapes.STAR, x, y, s * 0.32f, 1f, 0.95f, 0.45f, angle = t * 3f)
+            }
+            "racer" -> {
+                panel(x, y - s * 0.15f, s * 1.4f, s * 0.75f, s * 0.22f, 0.95f, 0.18f, 0.18f, 1f, rim = 1f)
+                shape(Shapes.DISC, x - s * 0.55f, y - s * 0.45f, s * 0.28f, 0.15f, 0.15f, 0.2f)
+                shape(Shapes.DISC, x + s * 0.55f, y - s * 0.45f, s * 0.28f, 0.15f, 0.15f, 0.2f)
+                shape(Shapes.GLOW, x, y + s * 0.35f, s * 0.7f, 1f, 0.85f, 0.25f, 0.6f)
+            }
+            "goalie" -> {
+                shape(Shapes.GLOW, x, y + s * 0.25f, s * 0.9f, 1f, 0.5f, 0.15f, 0.55f)
+                shape(Shapes.DISC, x, y + s * 0.25f, s * 0.42f, 0.98f, 0.98f, 0.99f)
+                shape(Shapes.HAND, x - s * 0.55f, y - s * 0.28f, s * 0.36f, 0.45f, 1f, 0.35f, p1 = 1f)
+                shape(Shapes.HAND, x + s * 0.55f, y - s * 0.28f, s * 0.36f, 0.45f, 1f, 0.35f)
+            }
+            "knight" -> {
+                panel(x - s * 0.32f, y, s * 0.82f, s * 1.05f, s * 0.24f, 0.2f, 0.65f, 1f, 0.95f, rim = 1f)
+                capsule(x + s * 0.1f, y - s * 0.65f, x + s * 0.75f, y + s * 0.75f, s * 0.08f, 0.65f, 0.95f, 1f, 1f, Shapes.GLOW_CAPSULE)
+                shape(Shapes.STAR, x - s * 0.32f, y, s * 0.24f, 1f, 0.9f, 0.35f)
+            }
         }
     }
 
@@ -235,6 +261,8 @@ class HomeScreen(settings: GameSettings, val games: List<CameraGame>) : Screen("
             floatArrayOf(0.3f, 0.75f, 0.4f), floatArrayOf(0.95f, 0.6f, 0.2f), floatArrayOf(0.35f, 0.6f, 1f),
             floatArrayOf(0.95f, 0.45f, 0.2f), floatArrayOf(0.9f, 0.35f, 0.6f), floatArrayOf(0.35f, 0.75f, 0.55f),
             floatArrayOf(0.68f, 0.32f, 0.95f), floatArrayOf(0.18f, 0.72f, 0.88f),
+            floatArrayOf(0.18f, 0.82f, 0.98f), floatArrayOf(0.96f, 0.32f, 0.22f),
+            floatArrayOf(0.26f, 0.82f, 0.46f), floatArrayOf(0.62f, 0.28f, 0.92f),
         )
     }
 }

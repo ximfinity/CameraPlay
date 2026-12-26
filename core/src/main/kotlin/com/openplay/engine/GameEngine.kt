@@ -8,9 +8,13 @@ import com.openplay.games.baseball.BaseballGame
 import com.openplay.games.bubbles.BubbleGame
 import com.openplay.games.dance.DanceGame
 import com.openplay.games.fruit.FruitGame
+import com.openplay.games.goalie.SuperGoalieGame
 import com.openplay.games.golf.GolfGame
 import com.openplay.games.hoops.HoopsGame
+import com.openplay.games.knight.DragonKnightGame
 import com.openplay.games.mirror.MirrorGame
+import com.openplay.games.racer.TurboKartGame
+import com.openplay.games.saber.BeatSlasherGame
 import com.openplay.games.temple.TempleGame
 import com.openplay.gl.GLES30
 import com.openplay.gl.GlResources
@@ -37,7 +41,7 @@ class GameEngine(
     private val images: CameraImageSource = CameraImageSource { null },
     /** Start on the home screen (false: straight into the first game, for tests). */
     startAtHome: Boolean = true,
-    /** Optional live room-audio beat & tempo detector (used by Dance Party My Music mode). */
+    /** Optional live room-audio beat & tempo detector (used by Dance Party & Beat Slasher My Music mode). */
     private val audioBeat: com.openplay.audio.AudioBeatSource = com.openplay.audio.AudioBeatSource.None,
 ) {
     val games: List<CameraGame> = listOf(
@@ -49,6 +53,10 @@ class GameEngine(
         GolfGame(settings, scores),
         DanceGame(settings, scores),
         MirrorGame(settings, scores),
+        BeatSlasherGame(settings, scores),
+        TurboKartGame(settings, scores),
+        SuperGoalieGame(settings, scores),
+        DragonKnightGame(settings, scores),
     )
     /** The menu of games, driven by a raised hand. */
     val home = HomeScreen(settings, games)

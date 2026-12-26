@@ -249,9 +249,84 @@ class RenderFramesTest {
         hm.capture("46_mirror_quad_clone")
         hm.gl.write(File(out, "mirror.json"), hm.width, hm.height)
 
-        // The home screen with all eight games in a balanced 4x2 grid.
+        // The 4 new AAA 3D motion games: Beat Slasher, Turbo Kart, Super Goalie, and Dragon Knight!
+        val hSaber = Harness(Difficulty.ALL_STAR, gameId = "saber")
+        val saber = hSaber.engine.game as com.openplay.games.saber.BeatSlasherGame
+        hSaber.explorer.script = { t ->
+            if (saber.phase != CameraGame.Phase.PLAYING) handsUp()
+            else {
+                left = (0.36f + kotlin.math.sin(t * 9f) * 0.10f) to (0.58f + kotlin.math.sin(t * 7f) * 0.14f)
+                right = (0.64f - kotlin.math.sin(t * 9f) * 0.10f) to (0.58f - kotlin.math.sin(t * 7f) * 0.14f)
+            }
+        }
+        hSaber.runUntil(10f) { saber.phase == CameraGame.Phase.PLAYING }
+        // Wait until at least one glowing directional cube is mid-tunnel right in front of the sabers!
+        hSaber.runUntil(6f) {
+            saber.notes.any {
+                !it.resolved &&
+                    (it.kind == com.openplay.games.saber.BeatSlasherGame.NoteKind.LEFT_CYAN ||
+                        it.kind == com.openplay.games.saber.BeatSlasherGame.NoteKind.RIGHT_MAGENTA) &&
+                    it.z in 3.8f..6.8f
+            }
+        }
+        hSaber.capture("47_saber_playing")
+        hSaber.gl.write(File(out, "saber.json"), hSaber.width, hSaber.height)
+
+        val hRacer = Harness(Difficulty.ALL_STAR, gameId = "racer")
+        val racer = hRacer.engine.game as com.openplay.games.racer.TurboKartGame
+        hRacer.explorer.script = {
+            if (racer.phase == CameraGame.Phase.PLAYING) {
+                left = 0.38f to 0.68f; right = 0.62f to 0.58f
+            } else handsUp()
+        }
+        hRacer.runUntil(10f) { racer.phase == CameraGame.Phase.PLAYING }
+        hRacer.runSeconds(2.6f)
+        hRacer.capture("48_racer_coast")
+        hRacer.gl.write(File(out, "racer.json"), hRacer.width, hRacer.height)
+
+        val hTokyo = Harness(Difficulty.ALL_STAR, gameId = "racer")
+        hTokyo.settings.of("racer").mode = com.openplay.games.racer.TurboKartGame.Circuit.TOKYO.id
+        val tokyo = hTokyo.engine.game as com.openplay.games.racer.TurboKartGame
+        hTokyo.explorer.script = { handsUp() } // Triggers Nitro Boost on Neon Tokyo!
+        hTokyo.runUntil(10f) { tokyo.phase == CameraGame.Phase.PLAYING }
+        hTokyo.runSeconds(1.8f)
+        hTokyo.capture("49_racer_tokyo")
+        hTokyo.gl.write(File(out, "racer_tokyo.json"), hTokyo.width, hTokyo.height)
+
+        val hGoalie = Harness(Difficulty.ALL_STAR, gameId = "goalie")
+        hGoalie.settings.of("goalie").mode = com.openplay.games.goalie.SuperGoalieGame.Mode.BLITZ.id
+        val goalie = hGoalie.engine.game as com.openplay.games.goalie.SuperGoalieGame
+        hGoalie.explorer.script = {
+            if (goalie.phase == CameraGame.Phase.PLAYING) {
+                val tx = (0.5f + goalie.ballPos.x * 0.14f).coerceIn(0.24f, 0.76f)
+                val ty = (0.28f + (goalie.ballPos.y / 2.2f) * 0.56f).coerceIn(0.24f, 0.80f)
+                left = (tx - 0.14f).coerceIn(0.14f, 0.86f) to ty
+                right = (tx + 0.14f).coerceIn(0.14f, 0.86f) to ty
+            } else handsUp()
+        }
+        hGoalie.runUntil(10f) { goalie.phase == CameraGame.Phase.PLAYING }
+        hGoalie.runUntil(10f) { goalie.kickState == com.openplay.games.goalie.SuperGoalieGame.KickState.FLYING && goalie.ballPos.z in 3.2f..5.8f }
+        hGoalie.capture("50_goalie_save")
+        hGoalie.gl.write(File(out, "goalie.json"), hGoalie.width, hGoalie.height)
+
+        val hKnight = Harness(Difficulty.ALL_STAR, gameId = "knight")
+        hKnight.settings.of("knight").mode = com.openplay.games.knight.DragonKnightGame.Mode.BOSS.id
+        val knight = hKnight.engine.game as com.openplay.games.knight.DragonKnightGame
+        hKnight.explorer.script = { t ->
+            if (knight.phase != CameraGame.Phase.PLAYING) handsUp()
+            else {
+                left = 0.34f to 0.72f
+                right = (0.68f + kotlin.math.sin(t * 6f) * 0.08f) to (0.52f + kotlin.math.cos(t * 5f) * 0.06f)
+            }
+        }
+        hKnight.runUntil(10f) { knight.phase == CameraGame.Phase.PLAYING }
+        hKnight.runUntil(6f) { knight.threats.any { it.kind == com.openplay.games.knight.DragonKnightGame.ThreatKind.GOBLIN && it.z in 5.5f..8.5f } }
+        hKnight.capture("51_knight_dragon")
+        hKnight.gl.write(File(out, "knight.json"), hKnight.width, hKnight.height)
+
+        // The home screen with all twelve games in a balanced 4x3 grid.
         val home = Harness(gameId = null)
-        val i = home.engine.games.indexOfFirst { it.id == "mirror" }
+        val i = home.engine.games.indexOfFirst { it.id == "saber" }
         val b = home.engine.home.tileBox(i)
         home.explorer.script = { handsDown() }
         home.runSeconds(1f)

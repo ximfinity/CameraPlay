@@ -426,8 +426,9 @@ class MainActivity : AppCompatActivity() {
         twoPlayerSwitch.isChecked = o.players == 2
         leftHandedSwitch.visibility = if (g.offersHandedness) View.VISIBLE else View.GONE
         leftHandedSwitch.isChecked = o.leftHanded
-        danceMusicSection.visibility = if (id == "dance") View.VISIBLE else View.GONE
-        if (id == "dance") updateCustomSongUi()
+        val usesMusic = id == "dance" || id == "saber"
+        danceMusicSection.visibility = if (usesMusic) View.VISIBLE else View.GONE
+        if (usesMusic) updateCustomSongUi()
 
         // Hide the corner skeleton preview toggle while in full-screen camera games (Silly Mirrors).
         cameraWindowSwitch.visibility = if (inGame && !g.offersCameraWindowSetting) View.GONE else View.VISIBLE
