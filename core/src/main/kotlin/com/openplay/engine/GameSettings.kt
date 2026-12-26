@@ -28,7 +28,11 @@ class GameSettings {
     @Volatile var customSongName: String? = null
     /** Called (possibly from the GL thread) when a game's difficulty/mode is changed on screen so Android can persist it. */
     @Volatile var onGameChanged: ((String) -> Unit)? = null
-    /** Called when Dance Party starts or stops active play so Android can play/stop a picked local music file. */
+    /** True on Android when bundled studio OGG tracks in assets/music/ are available via MediaPlayer. */
+    @Volatile var hasBundledMusic = false
+    /** Called when a game starts or stops a bundled soundtrack asset (e.g. "music/saber_cyber.ogg"). */
+    @Volatile var onMusicTrack: ((assetPath: String?, playing: Boolean) -> Unit)? = null
+    /** Called when Dance Party or Beat Slasher starts/stops active play in My Music mode. */
     @Volatile var onDancePlayback: ((playing: Boolean, customMode: Boolean) -> Unit)? = null
     /** Called when a camera-mirror game enters/leaves so Android can provide higher-resolution RGBA camera frames. */
     @Volatile var onCameraModeChanged: ((highRes: Boolean) -> Unit)? = null

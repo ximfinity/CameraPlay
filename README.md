@@ -47,8 +47,9 @@ light arches, audio-reactive twin skyscraper EQ towers, and sweeping volumetric 
 Wield a **Cyan left saber** and **Magenta right saber** to slice approaching directional 3D cubes
 and golden star orbs on the beat while ducking or sidestepping red laser walls.
 
-- **Cyber Pulse (116 BPM)**, **Neon Drive (128 BPM)**, and **Hyper Synth (142 BPM)** — 3 built-in
-  synthwave tracks synced to the cube chart and laser show.
+- **Cyber Pulse (138 BPM — Synthwave / Electro House)**, **Hyper Drift (152 BPM — Future Bass /
+  Hyperpop EDM)**, and **Neon Overdrive (170 BPM — Liquid Drum & Bass)** — 3 bundled stereo studio
+  OGG soundtracks synced directly to the cube chart, EQ pillars, and laser show.
 - **My Music (Spotify / YouTube Music / Local MP3)** — Locks live onto any song playing in the room
   using the on-device beat & tempo tracker (`AudioBeatDetector`), spawning beats directly to your
   real music!
@@ -58,14 +59,16 @@ and golden star orbs on the beat while ducking or sidestepping red laser walls.
 Hold an invisible **steering wheel** with both hands (tilt hands or lean left/right to carve turns!),
 sweep through golden coin arcs and glowing cyan boost pads, weave past rival karts, and **raise
 both hands high** when your meter fills to fire **NITRO BOOST!** with twin plasma exhaust flames
-and radial speed lines!
+and radial speed lines! Each circuit comes with its own high-BPM stereo arcade soundtrack:
 
-- **Sunset Coast** — Sweeping coastal highway beside turquoise ocean waves, arched tropical palms,
-  and a glowing sunset sky.
-- **Canyon Rush** — Red-rock desert mesas, golden dust haze, and sweeping switchbacks.
-- **Neon Tokyo** — Midnight cyberpunk highway with a glowing synthwave moon, illuminated skyscraper
-  skyline, and neon light pylons.
-- **Boost Blitz** — 60-second turbo coin & nitro rush with extra boost pads!
+- **Sunset Coast (146 BPM — Tropical Brass-Funk Fusion)** — Sweeping coastal highway beside turquoise
+  ocean waves, arched tropical palms, and a glowing sunset sky.
+- **Canyon Rush (156 BPM — Turbo Synth-Rock)** — Red-rock desert mesas, golden dust haze, and
+  sweeping switchbacks.
+- **Neon Tokyo (164 BPM — Japanese Eurobeat Drift)** — Midnight cyberpunk highway with a glowing
+  synthwave moon, illuminated skyscraper skyline, and neon light pylons.
+- **Boost Blitz (174 BPM — Hyper Arcade Drum & Bass)** — 60-second turbo coin & nitro rush with
+  extra boost pads!
 
 | Beat Slasher 3D | Turbo Kart 3D (Sunset Coast) |
 |---|---|
@@ -148,8 +151,9 @@ An on-screen **DJ Tempo & Beat Gauge Console** displays a curved **60–180 BPM 
 live sweeping needle**, a **pulsing Beat Core + 4 glowing measure pads (1–4)**, and an **8-bar
 audio spectrum VU meter**:
 
-- **Disco Pop**, **Funky Groove**, and **Electro Party** — 3 built-in beat-synced synthesized dance
-  tracks that drive the lights, equalizer wall, and DJ console in lockstep.
+- **Nu-Disco Pop (128 BPM)**, **K-Pop Bounce (134 BPM)**, and **Electro Party (144 BPM — Eurodance)**
+  — 3 bundled stereo studio OGG soundtracks driving the neon stage lights, equalizer wall, and DJ
+  console in exact BPM lockstep.
 - **My Music (Spotify / YouTube Music / Local MP3)** — Play any song from **Spotify, YouTube Music,
   Apple Music**, or a local MP3/M4A file in Settings. With optional microphone permission, the
   on-device **real-time Beat & Tempo Tracker** listens to the room audio (`AudioRecord` 4-band

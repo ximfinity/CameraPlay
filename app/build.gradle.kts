@@ -56,6 +56,10 @@ android {
         viewBinding = true
         buildConfig = true
     }
+
+    androidResources {
+        noCompress += "ogg"
+    }
 }
 
 dependencies {

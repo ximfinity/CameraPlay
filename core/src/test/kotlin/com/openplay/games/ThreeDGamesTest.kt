@@ -143,4 +143,39 @@ class ThreeDGamesTest {
         assertTrue("knight should slash goblins or block fireballs", game.goblinsSlashed + game.fireballsBlocked >= 2)
         assertTrue("reflecting fireballs should damage Dragon Boss or score points", game.score >= 200)
     }
+
+    @Test fun bundledHighBpmSoundtrackAssetsAndHooksAreValid() {
+        val assetPaths = buildList {
+            BeatSlasherGame.Track.entries.mapNotNullTo(this) { it.assetPath }
+            com.openplay.games.dance.DanceGame.Song.entries.mapNotNullTo(this) { it.assetPath }
+            TurboKartGame.Circuit.entries.mapTo(this) { it.musicAsset }
+        }
+        assertEquals("expected 10 bundled high-BPM tracks", 10, assetPaths.size)
+        val assetsRoot = java.io.File("../app/src/main/assets")
+        for (rel in assetPaths) {
+            val f = java.io.File(assetsRoot, rel)
+            assertTrue("missing music asset $rel", f.exists() && f.length() > 100_000L)
+            val hdr = ByteArray(4)
+            f.inputStream().use { it.read(hdr) }
+            assertEquals("OggS", String(hdr))
+        }
+
+        // Verify all 3 music games fire onMusicTrack(path, true) on play and (null, false) on exit Home!
+        for ((gameId, expectedAsset) in listOf(
+            "saber" to "music/saber_cyber.ogg",
+            "dance" to "music/dance_disco.ogg",
+            "racer" to "music/racer_coast.ogg",
+        )) {
+            val h = Harness(Difficulty.ROOKIE, gameId = gameId)
+            val events = ArrayList<Pair<String?, Boolean>>()
+            h.settings.hasBundledMusic = true
+            h.settings.onMusicTrack = { path, playing -> events += path to playing }
+            val g = h.engine.game
+            h.explorer.script = { handsUp() }
+            h.runUntil(10f) { g.phase == CameraGame.Phase.PLAYING }
+            assertTrue("$gameId should trigger bundled track $expectedAsset", events.any { it.first == expectedAsset && it.second })
+            h.engine.goHome()
+            assertTrue("$gameId should stop bundled track on Home exit", events.lastOrNull()?.second == false)
+        }
+    }
 }

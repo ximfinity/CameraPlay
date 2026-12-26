@@ -30,11 +30,11 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("dance", "Dance Party!", settings, scores) {
 
     /** Selectable songs and My Music mode shown on Dance Party!'s start screen. */
-    enum class Song(val id: String, val label: String, val bpmShift: Float) {
-        DISCO("disco", "Disco Pop", 0f),
-        FUNKY("funky", "Funky Groove", -4f),
-        ELECTRO("electro", "Electro Party", 6f),
-        CUSTOM("custom", "My Music", 0f),
+    enum class Song(val id: String, val label: String, val bpm: Float, val assetPath: String?) {
+        DISCO("disco", "Nu-Disco Pop", 128f, "music/dance_disco.ogg"),
+        FUNKY("funky", "K-Pop Bounce", 134f, "music/dance_funky.ogg"),
+        ELECTRO("electro", "Electro Party", 144f, "music/dance_electro.ogg"),
+        CUSTOM("custom", "My Music", 116f, null),
     }
 
     val song: Song
@@ -198,7 +198,10 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun onPhaseChanged(phase: Phase) {
-        settings.onDancePlayback?.invoke(phase == Phase.PLAYING, activeSong == Song.CUSTOM)
+        val playing = phase == Phase.PLAYING
+        val isCustom = activeSong == Song.CUSTOM
+        settings.onDancePlayback?.invoke(playing, isCustom)
+        settings.onMusicTrack?.invoke(if (playing && !isCustom) activeSong.assetPath else null, playing && !isCustom)
     }
 
     // --- Round flow -----------------------------------------------------------------------------
@@ -243,19 +246,19 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
 
     private fun tuningFor(d: Difficulty, s: Song = activeSong) = when (d) {
         Difficulty.ROOKIE -> Tuning(
-            bpm = 92f + s.bpmShift, totalMoves = 14,
+            bpm = s.bpm, totalMoves = 14,
             pool = listOf(Move.HANDS_UP, Move.T_POSE, Move.LEFT_HIGH, Move.RIGHT_HIGH, Move.FLEX),
-            matchThreshold = 0.55f, holdTarget = 0.45f,
+            matchThreshold = 0.55f, holdTarget = 0.42f,
         )
         Difficulty.ALL_STAR -> Tuning(
-            bpm = 108f + s.bpmShift, totalMoves = 18,
+            bpm = s.bpm, totalMoves = 18,
             pool = Move.entries,
-            matchThreshold = 0.62f, holdTarget = 0.55f,
+            matchThreshold = 0.62f, holdTarget = 0.50f,
         )
         Difficulty.PRO -> Tuning(
-            bpm = 122f + s.bpmShift, totalMoves = 22,
+            bpm = s.bpm, totalMoves = 22,
             pool = Move.entries,
-            matchThreshold = 0.7f, holdTarget = 0.62f,
+            matchThreshold = 0.68f, holdTarget = 0.56f,
         )
     }
 
@@ -504,6 +507,16 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
         // In My Music mode (while waiting for mic audio), keep gentle idle groove pulses.
         if (activeSong == Song.CUSTOM) {
             if (inBar % 2 == 1) eqBands[2] = maxOf(eqBands[2], 0.35f)
+            return
+        }
+
+        // When Android plays the studio-mastered OGG soundtrack, keep all EQ gauges, stage lights,
+        // and coach beats locked to the exact BPM without competing basic synth bleeps!
+        if (settings.hasBundledMusic) {
+            if (inBar == 0 || inBar == 4 || (chorus && inBar == 6)) eqBands[0] = 1f
+            eqBands[1] = maxOf(eqBands[1], if (inBar % 2 == 0) 0.85f else 0.70f)
+            if (inBar == 2 || inBar == 6) eqBands[2] = 0.94f
+            if (inBar % 2 == 1) eqBands[3] = maxOf(eqBands[3], if (chorus) 0.92f else 0.78f)
             return
         }
 

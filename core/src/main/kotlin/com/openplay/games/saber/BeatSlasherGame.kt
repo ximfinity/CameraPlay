@@ -32,11 +32,11 @@ import kotlin.random.Random
 class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("saber", "Beat Slasher", settings, scores) {
 
-    enum class Track(val id: String, val label: String, val bpm: Float) {
-        CYBER("cyber", "Cyber Pulse", 116f),
-        HYPER("hyper", "Hyper Drift", 126f),
-        OVERDRIVE("overdrive", "Neon Overdrive", 136f),
-        CUSTOM("custom", "My Music", 120f),
+    enum class Track(val id: String, val label: String, val bpm: Float, val assetPath: String?) {
+        CYBER("cyber", "Cyber Pulse", 138f, "music/saber_cyber.ogg"),
+        HYPER("hyper", "Hyper Drift", 152f, "music/saber_hyper.ogg"),
+        OVERDRIVE("overdrive", "Neon Overdrive", 170f, "music/saber_overdrive.ogg"),
+        CUSTOM("custom", "My Music", 120f, null),
     }
 
     enum class CutDir(val dx: Float, val dy: Float) {
@@ -105,7 +105,7 @@ class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
                 if (song != null) "Slash cubes to \"$song\"!\nCyan = Left saber, Magenta = Right saber, duck red walls!"
                 else "Play Spotify / YouTube in the background — live BPM beat lock!\nSlash cyan & magenta cubes with dual sabers and duck red walls!"
             }
-            else -> "Slash incoming 3D neon cubes to ${track.label}!\nCyan = Left hand, Magenta = Right hand, duck red laser walls!"
+            else -> "Slash incoming 3D neon cubes to ${track.label} (${track.bpm.toInt()} BPM)!\nCyan = Left hand, Magenta = Right hand, duck red laser walls!"
         }
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith space to swing both arms wide and duck!"
     override val tagline = "3D neon rhythm sabers"
@@ -122,7 +122,7 @@ class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
         private set
     var bestStreak = 0
         private set
-    var liveBpm = 116f
+    var liveBpm = 138f
         private set
     var liveBeatLocked = false
         private set
@@ -154,9 +154,9 @@ class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
     private val eqBands = FloatArray(4)
 
     private fun tuningFor(d: Difficulty) = when (d) {
-        Difficulty.ROOKIE -> Tuning(60f, 16.5f, 1.5f, requireDir = false, wallChance = 0.10f, minSlashSpeed = 0.45f)
-        Difficulty.ALL_STAR -> Tuning(65f, 20.5f, 1.0f, requireDir = true, wallChance = 0.16f, minSlashSpeed = 0.65f)
-        Difficulty.PRO -> Tuning(70f, 25.0f, 0.75f, requireDir = true, wallChance = 0.22f, minSlashSpeed = 0.85f)
+        Difficulty.ROOKIE -> Tuning(60f, 16.5f, 2.0f, requireDir = false, wallChance = 0.10f, minSlashSpeed = 0.45f)
+        Difficulty.ALL_STAR -> Tuning(65f, 20.5f, 1.5f, requireDir = true, wallChance = 0.16f, minSlashSpeed = 0.65f)
+        Difficulty.PRO -> Tuning(70f, 25.0f, 1.0f, requireDir = true, wallChance = 0.22f, minSlashSpeed = 0.85f)
     }
 
     override fun onSurfaceCreated(gl: GlResources) {
@@ -165,8 +165,10 @@ class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
     }
 
     override fun onPhaseChanged(phase: Phase) {
-        val active = phase == Phase.COUNTDOWN || phase == Phase.PLAYING
-        settings.onDancePlayback?.invoke(active, track == Track.CUSTOM)
+        val playing = phase == Phase.PLAYING
+        val isCustom = track == Track.CUSTOM
+        settings.onDancePlayback?.invoke(playing || phase == Phase.COUNTDOWN, isCustom)
+        settings.onMusicTrack?.invoke(if (playing && !isCustom) activeTrack.assetPath else null, playing && !isCustom)
     }
 
     override fun startRound() {
@@ -402,7 +404,12 @@ class BeatSlasherGame(settings: GameSettings, scores: ScoreStore) :
             eqBands[0] = maxOf(eqBands[0], 0.92f)
             onBeatTick()
         }
-        if (silent) return
+        if (inBar == 2 || inBar == 6) eqBands[2] = maxOf(eqBands[2], 0.88f)
+        if (inBar % 2 == 1) eqBands[3] = maxOf(eqBands[3], 0.78f)
+        if (silent || settings.hasBundledMusic) {
+            eqBands[1] = maxOf(eqBands[1], 0.74f)
+            return
+        }
 
         val snd = frame.sound
         if (inBar == 0 || inBar == 4) {

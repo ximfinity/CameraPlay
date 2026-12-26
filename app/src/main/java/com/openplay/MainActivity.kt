@@ -63,6 +63,9 @@ class MainActivity : AppCompatActivity() {
     private var cameraRunning = false
     private var customPlayer: MediaPlayer? = null
     private var wantCustomMusic = false
+    private var assetPlayer: MediaPlayer? = null
+    private var currentAssetPath: String? = null
+    private var wantAssetMusicPath: String? = null
     private var askedAudioPermission = false
     private var activityResumed = false
 
@@ -104,7 +107,14 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         val engine = GameEngine(sound, poses, touches, settings, prefs, poses, audioBeat = beatDetector)
         prefs.load(settings, engine.games.map { it.id })
+        settings.hasBundledMusic = true
         settings.onGameChanged = { id -> prefs.saveGame(settings, id) }
+        settings.onMusicTrack = { assetPath, playing ->
+            runOnUiThread {
+                wantAssetMusicPath = if (playing) assetPath else null
+                syncAssetMusic()
+            }
+        }
         settings.onDancePlayback = { playing, customMode ->
             runOnUiThread {
                 wantCustomMusic = playing && customMode
@@ -191,12 +201,14 @@ class MainActivity : AppCompatActivity() {
         hideSystemBars()
         presentation?.onResume() ?: binding.glView.onResume()
         sound.start()
+        syncAssetMusic()
         syncCustomMusic()
         syncBeatListener()
     }
 
     override fun onPause() {
         activityResumed = false
+        syncAssetMusic()
         syncCustomMusic()
         syncBeatListener()
         presentation?.onPause() ?: binding.glView.onPause()
@@ -206,6 +218,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         beatDetector.stop()
+        releaseAssetMusic()
         releaseCustomMusic()
         poses.close()
         camera.shutdown()
@@ -342,6 +355,7 @@ class MainActivity : AppCompatActivity() {
         soundSwitch.setOnCheckedChangeListener { _, checked ->
             prefs.sound = checked
             sound.enabled = checked
+            syncAssetMusic()
             syncCustomMusic()
         }
     }
@@ -509,7 +523,63 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Starts/stops live microphone beat & tempo tracking while Dance Party My Music mode plays. */
+    /** Plays, pauses, or releases the bundled high-BPM studio OGG soundtrack for the active game. */
+    private fun syncAssetMusic() {
+        val path = wantAssetMusicPath
+        val shouldPlay = !path.isNullOrBlank() && activityResumed && !renderer.engine.paused && prefs.sound
+        if (!shouldPlay) {
+            if (path.isNullOrBlank()) {
+                releaseAssetMusic()
+            } else {
+                try {
+                    assetPlayer?.takeIf { it.isPlaying }?.pause()
+                } catch (_: IllegalStateException) {
+                    releaseAssetMusic()
+                }
+            }
+            return
+        }
+        val existing = assetPlayer
+        if (existing != null && currentAssetPath == path) {
+            try {
+                if (!existing.isPlaying) existing.start()
+            } catch (_: IllegalStateException) {
+                releaseAssetMusic()
+            }
+            return
+        }
+        releaseAssetMusic()
+        try {
+            assets.openFd(path!!).use { afd ->
+                val mp = MediaPlayer()
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                mp.isLooping = true
+                mp.setVolume(0.76f, 0.76f)
+                mp.prepare()
+                mp.start()
+                assetPlayer = mp
+                currentAssetPath = path
+            }
+        } catch (_: Throwable) {
+            releaseAssetMusic()
+        }
+    }
+
+    private fun releaseAssetMusic() {
+        val mp = assetPlayer ?: return
+        assetPlayer = null
+        currentAssetPath = null
+        try {
+            if (mp.isPlaying) mp.stop()
+        } catch (_: Throwable) {
+        }
+        try {
+            mp.release()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Starts/stops live microphone beat & tempo tracking while Dance Party / Beat Slasher My Music plays. */
     private fun syncBeatListener() {
         val shouldListen = wantCustomMusic && activityResumed && !renderer.engine.paused
         if (!shouldListen) {
@@ -530,6 +600,7 @@ class MainActivity : AppCompatActivity() {
         panel.visibility = if (show) View.VISIBLE else View.GONE
         binding.menuButton.visibility = if (show) View.GONE else View.VISIBLE
         renderer.engine.paused = show
+        syncAssetMusic()
         syncCustomMusic()
         syncBeatListener()
         if (show) {

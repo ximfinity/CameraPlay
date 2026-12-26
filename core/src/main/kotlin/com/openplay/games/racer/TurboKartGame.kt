@@ -27,24 +27,24 @@ import kotlin.random.Random
 class TurboKartGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("racer", "Turbo Kart", settings, scores) {
 
-    enum class Circuit(val id: String, val label: String, val theme: Float, val desc: String) {
+    enum class Circuit(val id: String, val label: String, val theme: Float, val bpm: Float, val musicAsset: String, val desc: String) {
         COAST(
-            "coast", "Sunset Coast", 0f,
+            "coast", "Sunset Coast", 0f, 146f, "music/racer_coast.ogg",
             "Steer an imaginary wheel (or lean) along the tropical sunset coast!\n" +
                 "Grab coins, hit boost pads, pass rivals, and raise both hands for NITRO!",
         ),
         CANYON(
-            "canyon", "Canyon Rush", 1f,
+            "canyon", "Canyon Rush", 1f, 156f, "music/racer_canyon.ogg",
             "Carve through towering red-rock mesas at high speed!\n" +
                 "Collect golden coin arcs and dodge cones to set a canyon record!",
         ),
         TOKYO(
-            "tokyo", "Neon Tokyo", 2f,
+            "tokyo", "Neon Tokyo", 2f, 164f, "music/racer_tokyo.ogg",
             "Midnight cyberpunk expressway with glowing neon curves!\n" +
                 "Chain boost pads and overtake rivals under the city skyline!",
         ),
         TIME_TRIAL(
-            "trial", "Boost Blitz", 0f,
+            "trial", "Boost Blitz", 0f, 174f, "music/racer_blitz.ogg",
             "Pure speed rush packed with extra boost pads & coin chains!\n" +
                 "Keep your Nitro burning to hit supersonic top speed!",
         ),
@@ -125,6 +125,11 @@ class TurboKartGame(settings: GameSettings, scores: ScoreStore) :
     override fun onSurfaceCreated(gl: GlResources) {
         super.onSurfaceCreated(gl)
         roadShader = gl.shaders.program("fullscreen.vert", "racer.frag")
+    }
+
+    override fun onPhaseChanged(phase: Phase) {
+        val playing = phase == Phase.PLAYING
+        settings.onMusicTrack?.invoke(if (playing) activeCircuit.musicAsset else null, playing)
     }
 
     override fun startRound() {
