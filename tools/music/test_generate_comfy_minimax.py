@@ -255,8 +255,11 @@ class ComfyMinimaxGeneratorTest(unittest.TestCase):
             ])
             self.assertEqual(rc, 0)
             self.assertEqual(len(queued_workflows), 1)
-            self.assertEqual(queued_workflows[0]["1"]["inputs"]["bpm"], 164)
-            self.assertEqual(queued_workflows[0]["1"]["inputs"]["lyrics"], "")
+            self.assertEqual(queued_workflows[0]["4"]["class_type"], "MiniMaxMusic3TextEncode")
+            self.assertIn("164 BPM", queued_workflows[0]["4"]["inputs"]["caption"])
+            self.assertEqual(queued_workflows[0]["4"]["inputs"]["lyrics"], "")
+            self.assertEqual(queued_workflows[0]["4"]["inputs"]["seed"], queued_workflows[0]["7"]["inputs"]["seed"])
+            self.assertEqual(queued_workflows[0]["9"]["class_type"], "SaveAudio")
             out_ogg = out_dir / "racer_tokyo.ogg"
             self.assertTrue(out_ogg.is_file())
             self.assertEqual(out_ogg.read_bytes()[:4], b"OggS")
