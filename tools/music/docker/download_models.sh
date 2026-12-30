@@ -21,9 +21,13 @@ fi
 VAE_FILE="vae/minimax_music3_dav.safetensors"
 
 echo "Downloading MiniMax Music 3 ($VARIANT) weights into $MODELS_DIR ..."
-docker exec openplay-comfyui huggingface-cli download Comfy-Org/MiniMax-Music-3 \
-  "$DIT_FILE" "$ENC_FILE" "$VAE_FILE" \
-  --local-dir /opt/ComfyUI/models
+docker exec openplay-comfyui sh -lc '
+  if command -v hf >/dev/null 2>&1; then
+    exec hf download Comfy-Org/MiniMax-Music-3 "$1" "$2" "$3" --local-dir /opt/ComfyUI/models
+  else
+    exec huggingface-cli download Comfy-Org/MiniMax-Music-3 "$1" "$2" "$3" --local-dir /opt/ComfyUI/models
+  fi
+' _ "$DIT_FILE" "$ENC_FILE" "$VAE_FILE"
 
 echo "Done! Weights are ready in:"
 echo "  $MODELS_DIR/$DIT_FILE"
