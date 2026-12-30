@@ -23,7 +23,7 @@ import kotlin.math.sin
  * clear dance moves every bar while the player mirrors their moves in front of the camera.
  *
  * Matching a move fills the player's spotlight meter and scores Perfect, Great, or Good with
- * streak bonuses. All eight moves keep arms uncrossed so the hands-free X-arms exit gesture
+ * streak bonuses. All 108 moves keep arms uncrossed so the hands-free X-arms exit gesture
  * never false-triggers while dancing.
  */
 class DanceGame(settings: GameSettings, scores: ScoreStore) :
@@ -116,6 +116,126 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
             0.6f, -0.18f, 0.92f, -0.08f,
             duck = 0.28f,
         ),
+
+        // --- 1. Sky & Celebration (10) ---
+        STAR_BURST("STAR BURST!", "Wide high star shape!", -0.56f, 0.30f, -0.96f, 0.78f, 0.56f, 0.30f, 0.96f, 0.78f),
+        ROCKET_LAUNCH("ROCKET LAUNCH!", "Arms straight overhead!", -0.34f, 0.42f, -0.20f, 0.98f, 0.34f, 0.42f, 0.20f, 0.98f),
+        RAINBOW_ARCH("RAINBOW ARCH!", "Curve both arms above!", -0.60f, 0.26f, -0.44f, 0.80f, 0.60f, 0.26f, 0.44f, 0.80f),
+        VICTORY_V("VICTORY V!", "Big bright V up high!", -0.52f, 0.34f, -0.80f, 0.88f, 0.52f, 0.34f, 0.80f, 0.88f),
+        SUN_SALUTE("SUN SALUTE!", "Lift wide to the sun!", -0.68f, 0.22f, -0.98f, 0.56f, 0.68f, 0.22f, 0.98f, 0.56f),
+        CROWN_WAVE("CROWN WAVE!", "Hands high near crown!", -0.58f, 0.36f, -0.24f, 0.72f, 0.58f, 0.36f, 0.24f, 0.72f),
+        TOUCH_THE_CLOUDS("CLOUD REACH!", "Lean and reach up!", -0.42f, 0.42f, -0.30f, 0.96f, 0.48f, 0.28f, 0.58f, 0.72f, lean = -0.05f),
+        GOAL_CHEER("GOAL CHEER!", "Double fist pump up!", -0.50f, 0.28f, -0.62f, 0.82f, 0.50f, 0.28f, 0.62f, 0.82f),
+        CONFETTI_TOSS("CONFETTI TOSS!", "Toss confetti outward!", -0.62f, 0.20f, -1.04f, 0.48f, 0.62f, 0.20f, 1.04f, 0.48f),
+        BALLOON_FLOAT("BALLOON FLOAT!", "Soft airy high arms!", -0.66f, 0.30f, -0.70f, 0.74f, 0.66f, 0.30f, 0.70f, 0.74f, lean = 0.04f),
+
+        // --- 2. Disco & Funk (10) ---
+        SATURDAY_LEFT("NIGHT FEVER L!", "Point high left, hip out!", -0.54f, 0.36f, -0.82f, 0.90f, 0.52f, -0.28f, 0.34f, -0.54f, lean = -0.09f),
+        SATURDAY_RIGHT("NIGHT FEVER R!", "Point high right, hip out!", -0.52f, -0.28f, -0.34f, -0.54f, 0.54f, 0.36f, 0.82f, 0.90f, lean = 0.09f),
+        POINT_UP_WIDE("DISCO SKY!", "Point both out and up!", -0.66f, 0.14f, -1.08f, 0.42f, 0.66f, 0.14f, 1.08f, 0.42f),
+        FUNK_CHICKEN("FUNKY CHICKEN!", "Flap elbows out wide!", -0.74f, -0.04f, -0.44f, -0.24f, 0.74f, -0.04f, 0.44f, -0.24f, duck = 0.08f),
+        DISCO_STANCE("DISCO STANCE!", "One wide, one pointing!", -0.62f, 0.04f, -1.10f, 0.08f, 0.56f, 0.32f, 0.90f, 0.78f, lean = 0.06f),
+        BOOGIE_TILT_L("BOOGIE TILT L!", "Tilt left, arms high-low!", -0.62f, 0.24f, -1.04f, 0.62f, 0.62f, -0.22f, 0.98f, -0.10f, lean = -0.10f, duck = 0.05f),
+        BOOGIE_TILT_R("BOOGIE TILT R!", "Tilt right, arms high-low!", -0.62f, -0.22f, -0.98f, -0.10f, 0.62f, 0.24f, 1.04f, 0.62f, lean = 0.10f, duck = 0.05f),
+        HUSTLE_LOW("THE HUSTLE!", "Drop low, palms wide!", -0.64f, -0.14f, -1.02f, 0.12f, 0.64f, -0.14f, 1.02f, 0.12f, duck = 0.22f),
+        ROLLER_SKATE_L("SKATE LEFT!", "Glide left, swing arms!", -0.62f, 0.08f, -0.96f, 0.28f, 0.58f, -0.18f, 0.92f, -0.26f, lean = -0.10f, duck = 0.10f),
+        ROLLER_SKATE_R("SKATE RIGHT!", "Glide right, swing arms!", -0.58f, -0.18f, -0.92f, -0.26f, 0.62f, 0.08f, 0.96f, 0.28f, lean = 0.10f, duck = 0.10f),
+
+        // --- 3. Hip-Hop & Street (10) ---
+        BB_FREEZE_L("FREEZE LEFT!", "Left up high, right bent!", -0.56f, 0.34f, -0.88f, 0.84f, 0.68f, -0.06f, 0.42f, 0.14f, lean = -0.08f, duck = 0.12f),
+        BB_FREEZE_R("FREEZE RIGHT!", "Right up high, left bent!", -0.68f, -0.06f, -0.42f, 0.14f, 0.56f, 0.34f, 0.88f, 0.84f, lean = 0.08f, duck = 0.12f),
+        MIC_DROP_L("MIC DROP L!", "Drop left low, right up!", -0.56f, -0.26f, -0.82f, -0.46f, 0.62f, 0.22f, 0.78f, 0.64f, lean = -0.06f, duck = 0.08f),
+        MIC_DROP_R("MIC DROP R!", "Drop right low, left up!", -0.62f, 0.22f, -0.78f, 0.64f, 0.56f, -0.26f, 0.82f, -0.46f, lean = 0.06f, duck = 0.08f),
+        ROOF_RAISER("RAISE THE ROOF!", "Push flat palms up!", -0.62f, 0.12f, -0.58f, 0.64f, 0.62f, 0.12f, 0.58f, 0.64f),
+        TWO_STEP_L("TWO-STEP L!", "Lean left, hands chest!", -0.60f, -0.04f, -0.44f, 0.22f, 0.64f, 0.04f, 0.94f, 0.24f, lean = -0.09f, duck = 0.06f),
+        TWO_STEP_R("TWO-STEP R!", "Lean right, hands chest!", -0.64f, 0.04f, -0.94f, 0.24f, 0.60f, -0.04f, 0.44f, 0.22f, lean = 0.09f, duck = 0.06f),
+        SWAGGER_LEAN_L("SWAGGER LEAN L!", "Lean back left, arm out!", -0.64f, 0.16f, -1.04f, 0.36f, 0.54f, -0.10f, 0.40f, 0.18f, lean = -0.12f, duck = 0.08f),
+        SWAGGER_LEAN_R("SWAGGER LEAN R!", "Lean back right, arm out!", -0.54f, -0.10f, -0.40f, 0.18f, 0.64f, 0.16f, 1.04f, 0.36f, lean = 0.12f, duck = 0.08f),
+        BOOM_BOX("BOOM BOX!", "Hold shoulder boom box!", -0.70f, 0.04f, -0.60f, 0.48f, 0.56f, 0.16f, 0.34f, 0.54f, lean = 0.06f, duck = 0.04f),
+
+        // --- 4. Robot & Sci-Fi (10) ---
+        ROBOT_90_L("ROBOT LEFT!", "90-degree left up, right flat!", -0.64f, 0.00f, -0.64f, 0.52f, 0.62f, -0.02f, 1.08f, -0.02f),
+        ROBOT_90_R("ROBOT RIGHT!", "90-degree right up, left flat!", -0.62f, -0.02f, -1.08f, -0.02f, 0.64f, 0.00f, 0.64f, 0.52f),
+        LASER_BEAM_L("LASER LEFT!", "Blast twin lasers left!", -0.62f, 0.10f, -1.10f, 0.22f, 0.50f, 0.06f, 0.28f, 0.26f, lean = -0.08f),
+        LASER_BEAM_R("LASER RIGHT!", "Blast twin lasers right!", -0.50f, 0.06f, -0.28f, 0.26f, 0.62f, 0.10f, 1.10f, 0.22f, lean = 0.08f),
+        ALIEN_ANTENNA("ALIEN ANTENNA!", "Make glowing antennas!", -0.52f, 0.32f, -0.28f, 0.86f, 0.52f, 0.32f, 0.28f, 0.86f),
+        ANDROID_BOX("ANDROID BOX!", "Square robot forearms!", -0.62f, -0.10f, -0.62f, 0.38f, 0.62f, -0.10f, 0.62f, 0.38f),
+        CYBER_SALUTE("CYBER SALUTE!", "Sharp salute up high!", -0.54f, 0.22f, -0.22f, 0.52f, 0.62f, -0.20f, 0.88f, -0.34f),
+        ZERO_G_DRIFT("ZERO-G DRIFT!", "Float arms gently wide!", -0.68f, 0.18f, -1.04f, 0.32f, 0.68f, -0.10f, 1.04f, 0.06f, lean = -0.07f),
+        MECHA_POWER("MECHA POWER!", "Wide armored power pose!", -0.74f, -0.12f, -0.96f, 0.26f, 0.74f, -0.12f, 0.96f, 0.26f, duck = 0.16f),
+        JETPACK_BOOST("JETPACK BOOST!", "Press jetpack arms back!", -0.60f, -0.12f, -0.98f, -0.36f, 0.60f, -0.12f, 0.98f, -0.36f, duck = 0.14f),
+
+        // --- 5. Sports & Action (10) ---
+        HEISMAN_L("HEISMAN L!", "Stiff arm left, tuck right!", -0.62f, 0.04f, -1.12f, 0.02f, 0.58f, -0.08f, 0.34f, 0.16f, lean = -0.08f, duck = 0.06f),
+        HEISMAN_R("HEISMAN R!", "Stiff arm right, tuck left!", -0.58f, -0.08f, -0.34f, 0.16f, 0.62f, 0.04f, 1.12f, 0.02f, lean = 0.08f, duck = 0.06f),
+        HOME_RUN_L("HOME RUN L!", "Big swing high left!", -0.60f, 0.26f, -0.94f, 0.72f, 0.52f, 0.16f, 0.26f, 0.56f, lean = -0.10f),
+        HOME_RUN_R("HOME RUN R!", "Big swing high right!", -0.52f, 0.16f, -0.26f, 0.56f, 0.60f, 0.26f, 0.94f, 0.72f, lean = 0.10f),
+        SLAM_DUNK("SLAM DUNK!", "Sky-high slam dunk!", -0.44f, 0.40f, -0.28f, 0.96f, 0.58f, 0.14f, 0.88f, 0.52f, lean = 0.05f),
+        KARATE_CHOP_L("KARATE LEFT!", "Sharp chop out left!", -0.62f, 0.12f, -1.10f, 0.16f, 0.58f, 0.04f, 0.38f, 0.28f, lean = -0.06f, duck = 0.12f),
+        KARATE_CHOP_R("KARATE RIGHT!", "Sharp chop out right!", -0.58f, 0.04f, -0.38f, 0.28f, 0.62f, 0.12f, 1.10f, 0.16f, lean = 0.06f, duck = 0.12f),
+        SURF_RIDE_L("SURF LEFT!", "Balance on the wave!", -0.64f, 0.08f, -1.08f, 0.22f, 0.64f, -0.16f, 1.04f, -0.18f, lean = -0.09f, duck = 0.16f),
+        SURF_RIDE_R("SURF RIGHT!", "Carve the big wave!", -0.64f, -0.16f, -1.04f, -0.18f, 0.64f, 0.08f, 1.08f, 0.22f, lean = 0.09f, duck = 0.16f),
+        GOALKEEPER("GOALKEEPER!", "Ready block stance!", -0.70f, -0.04f, -1.04f, 0.28f, 0.70f, -0.04f, 1.04f, 0.28f, duck = 0.22f),
+
+        // --- 6. Animals & Silly (10) ---
+        PENGUIN_WADDLE("PENGUIN!", "Flap flippers out wide!", -0.62f, -0.22f, -0.96f, -0.34f, 0.62f, -0.22f, 0.96f, -0.34f, lean = 0.07f, duck = 0.06f),
+        EAGLE_SOAR("EAGLE SOAR!", "Soar giant eagle wings!", -0.64f, 0.18f, -1.12f, 0.38f, 0.64f, 0.18f, 1.12f, 0.38f),
+        T_REX_STOMP("T-REX STOMP!", "Tiny dino paws up!", -0.52f, -0.08f, -0.30f, 0.12f, 0.52f, -0.08f, 0.30f, 0.12f, duck = 0.18f),
+        FROG_HOP("FROG HOP!", "Squat low, knees wide!", -0.66f, -0.16f, -0.82f, 0.16f, 0.66f, -0.16f, 0.82f, 0.16f, duck = 0.28f),
+        MONKEY_BOUNCE("MONKEY!", "Silly arms curved high!", -0.68f, 0.14f, -0.46f, 0.62f, 0.68f, 0.14f, 0.46f, 0.62f, lean = 0.05f, duck = 0.12f),
+        CRAB_WALK("CRAB WALK!", "Pinch claws low & wide!", -0.72f, -0.14f, -0.86f, 0.28f, 0.72f, -0.14f, 0.86f, 0.28f, duck = 0.24f),
+        FLAMINGO_L("FLAMINGO L!", "Graceful lean left!", -0.58f, 0.30f, -0.96f, 0.56f, 0.58f, -0.08f, 0.98f, 0.06f, lean = -0.10f),
+        FLAMINGO_R("FLAMINGO R!", "Graceful lean right!", -0.58f, -0.08f, -0.98f, 0.06f, 0.58f, 0.30f, 0.96f, 0.56f, lean = 0.10f),
+        GORILLA_FLEX("GORILLA!", "Big chest flex low!", -0.76f, -0.04f, -0.42f, 0.36f, 0.76f, -0.04f, 0.42f, 0.36f, duck = 0.16f),
+        CAT_PAWS("CAT PAWS!", "Cute paws by cheeks!", -0.56f, 0.04f, -0.30f, 0.46f, 0.56f, 0.04f, 0.30f, 0.46f, lean = 0.04f, duck = 0.04f),
+
+        // --- 7. Ballet & Graceful (10) ---
+        BALLET_CROWN("BALLET CROWN!", "High curved fifth pose!", -0.54f, 0.34f, -0.18f, 0.78f, 0.54f, 0.34f, 0.18f, 0.78f),
+        FIRST_POSITION("FIRST POSE!", "Curved arms out front!", -0.62f, -0.14f, -0.26f, -0.18f, 0.62f, -0.14f, 0.26f, -0.18f, duck = 0.06f),
+        SWAN_L("SWAN LEFT!", "Glide swan wings left!", -0.60f, 0.24f, -1.04f, 0.50f, 0.58f, -0.16f, 0.92f, -0.36f, lean = -0.08f),
+        SWAN_R("SWAN RIGHT!", "Glide swan wings right!", -0.58f, -0.16f, -0.92f, -0.36f, 0.60f, 0.24f, 1.04f, 0.50f, lean = 0.08f),
+        WINDMILL_L("WINDMILL L!", "Diagonal sweep left!", -0.56f, 0.32f, -0.92f, 0.76f, 0.56f, -0.28f, 0.92f, -0.44f, lean = -0.07f),
+        WINDMILL_R("WINDMILL R!", "Diagonal sweep right!", -0.56f, -0.28f, -0.92f, -0.44f, 0.56f, 0.32f, 0.92f, 0.76f, lean = 0.07f),
+        PIROUETTE_PREP("SPIN PREP!", "One high, one curved!", -0.60f, 0.02f, -0.98f, 0.04f, 0.50f, 0.36f, 0.26f, 0.84f),
+        BALLERINA_HIGH("BALLERINA!", "Long elegant high V!", -0.48f, 0.36f, -0.68f, 0.92f, 0.48f, 0.36f, 0.68f, 0.92f),
+        CURTSY_DIP("CURTSY DIP!", "Gentle dip, arms wide!", -0.64f, -0.06f, -0.98f, 0.14f, 0.64f, -0.06f, 0.98f, 0.14f, lean = 0.04f, duck = 0.20f),
+        STARLIGHT_SWAY("STARLIGHT!", "Sway both arcs high!", -0.54f, 0.32f, -0.26f, 0.84f, 0.60f, 0.24f, 0.96f, 0.58f, lean = 0.06f),
+
+        // --- 8. Music & Instruments (10) ---
+        AIR_GUITAR_L("AIR GUITAR L!", "Shred guitar to left!", -0.62f, 0.02f, -0.98f, 0.18f, 0.52f, -0.18f, 0.26f, -0.06f, lean = -0.08f, duck = 0.10f),
+        AIR_GUITAR_R("AIR GUITAR R!", "Shred guitar to right!", -0.52f, -0.18f, -0.26f, -0.06f, 0.62f, 0.02f, 0.98f, 0.18f, lean = 0.08f, duck = 0.10f),
+        DRUM_SOLO("DRUM SOLO!", "Sticks up & rock out!", -0.62f, 0.04f, -0.46f, 0.50f, 0.62f, 0.04f, 0.46f, 0.50f, duck = 0.10f),
+        DJ_SCRATCH_L("DJ SCRATCH L!", "Headphone left, spin!", -0.56f, 0.18f, -0.28f, 0.54f, 0.58f, -0.14f, 0.86f, -0.12f, lean = -0.05f, duck = 0.08f),
+        DJ_SCRATCH_R("DJ SCRATCH R!", "Headphone right, spin!", -0.58f, -0.14f, -0.86f, -0.12f, 0.56f, 0.18f, 0.28f, 0.54f, lean = 0.05f, duck = 0.08f),
+        CONDUCTOR_HIGH("CONDUCTOR!", "Sweep the orchestra!", -0.62f, 0.18f, -0.82f, 0.68f, 0.62f, 0.18f, 0.82f, 0.68f),
+        SAX_SWAY("SAX SWAY!", "Lean back & groove!", -0.54f, 0.00f, -0.24f, 0.34f, 0.54f, -0.16f, 0.22f, -0.02f, lean = 0.08f, duck = 0.06f),
+        PIANO_JAM("PIANO JAM!", "Jam invisible keys!", -0.62f, -0.12f, -0.54f, -0.04f, 0.62f, -0.12f, 0.54f, -0.04f, duck = 0.14f),
+        TAMBOURINE_L("TAMBOURINE L!", "Shake high left!", -0.54f, 0.34f, -0.88f, 0.78f, 0.60f, 0.00f, 0.44f, 0.24f, lean = -0.05f),
+        TAMBOURINE_R("TAMBOURINE R!", "Shake high right!", -0.60f, 0.00f, -0.44f, 0.24f, 0.54f, 0.34f, 0.88f, 0.78f, lean = 0.05f),
+
+        // --- 9. Adventure & Heroes (10) ---
+        SUPERHERO_LAND("SUPERHERO!", "Hands on hips, tall!", -0.72f, -0.10f, -0.44f, -0.32f, 0.72f, -0.10f, 0.44f, -0.32f),
+        CAPE_FLOURISH("CAPE SPIN!", "Sweep your hero cape!", -0.66f, 0.10f, -1.10f, 0.26f, 0.60f, -0.22f, 0.96f, -0.30f, lean = -0.08f),
+        NINJA_STANCE("NINJA POSE!", "Low sleek ninja guard!", -0.64f, -0.06f, -0.96f, 0.24f, 0.60f, -0.12f, 0.40f, 0.18f, lean = -0.08f, duck = 0.20f),
+        PIRATE_AHOY("PIRATE AHOY!", "Salute & spyglass!", -0.56f, 0.24f, -0.26f, 0.58f, 0.68f, -0.06f, 0.48f, -0.28f, lean = 0.04f),
+        WIZARD_CAST("WIZARD CAST!", "Cast sparkling magic!", -0.62f, 0.18f, -0.96f, 0.52f, 0.64f, 0.06f, 1.06f, 0.20f, lean = 0.06f),
+        ASTRONAUT_WAVE("ASTRONAUT!", "Big moon wave up!", -0.54f, 0.34f, -0.92f, 0.68f, 0.56f, -0.10f, 0.90f, -0.12f, lean = -0.06f),
+        FIREFIGHTER_CLIMB("LADDER CLIMB!", "One high, one chest!", -0.48f, 0.36f, -0.38f, 0.88f, 0.58f, -0.04f, 0.40f, 0.26f),
+        SPEED_SKATER_L("SPEED SKATE L!", "Low swoop to left!", -0.64f, -0.08f, -1.04f, 0.04f, 0.60f, -0.20f, 0.98f, -0.36f, lean = -0.10f, duck = 0.22f),
+        SPEED_SKATER_R("SPEED SKATE R!", "Low swoop to right!", -0.60f, -0.20f, -0.98f, -0.36f, 0.64f, -0.08f, 1.04f, 0.04f, lean = 0.10f, duck = 0.22f),
+        MOUNTAIN_PEAK("PEAK POSE!", "Steeple hands up high!", -0.50f, 0.36f, -0.16f, 0.92f, 0.50f, 0.36f, 0.16f, 0.92f),
+
+        // --- 10. Groove, Bounce & Low (10) ---
+        SQUAT_WAVE("SQUAT WAVE!", "Drop low & wave high!", -0.56f, 0.26f, -0.78f, 0.64f, 0.56f, 0.26f, 0.78f, 0.64f, duck = 0.26f),
+        KICK_OUT_L("SIDE KICK L!", "Balance & reach left!", -0.66f, 0.06f, -1.08f, 0.18f, 0.58f, 0.20f, 0.92f, 0.52f, lean = -0.09f, duck = 0.04f),
+        KICK_OUT_R("SIDE KICK R!", "Balance & reach right!", -0.58f, 0.20f, -0.92f, 0.52f, 0.66f, 0.06f, 1.08f, 0.18f, lean = 0.09f, duck = 0.04f),
+        SHOULDER_POP_L("SHOULDER POP L!", "Pop left shoulder high!", -0.64f, 0.14f, -0.44f, 0.54f, 0.58f, -0.16f, 0.86f, -0.24f, lean = -0.09f, duck = 0.06f),
+        SHOULDER_POP_R("SHOULDER POP R!", "Pop right shoulder high!", -0.58f, -0.16f, -0.86f, -0.24f, 0.64f, 0.14f, 0.44f, 0.54f, lean = 0.09f, duck = 0.06f),
+        LIMBO_LEAN("LIMBO LEAN!", "Lean low, arms wide!", -0.68f, 0.06f, -1.04f, 0.34f, 0.68f, 0.06f, 1.04f, 0.34f, duck = 0.26f),
+        STOMP_DROP("STOMP DROP!", "Power squat, fists out!", -0.68f, -0.12f, -0.94f, 0.06f, 0.68f, -0.12f, 0.94f, 0.06f, duck = 0.26f),
+        CHOO_CHOO("CHOO CHOO!", "Train wheels bending!", -0.66f, -0.06f, -0.46f, 0.30f, 0.66f, -0.06f, 0.46f, 0.30f, duck = 0.12f),
+        SWIM_STROKE_L("SWIM LEFT!", "Front crawl reach left!", -0.48f, 0.34f, -0.78f, 0.78f, 0.62f, -0.10f, 0.98f, 0.00f, lean = -0.08f, duck = 0.06f),
+        SWIM_STROKE_R("SWIM RIGHT!", "Front crawl reach right!", -0.62f, -0.10f, -0.98f, 0.00f, 0.48f, 0.34f, 0.78f, 0.78f, lean = 0.08f, duck = 0.06f),
     }
 
     private class Tuning(
@@ -247,7 +367,13 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
     private fun tuningFor(d: Difficulty, s: Song = activeSong) = when (d) {
         Difficulty.ROOKIE -> Tuning(
             bpm = s.bpm, totalMoves = 14,
-            pool = listOf(Move.HANDS_UP, Move.T_POSE, Move.LEFT_HIGH, Move.RIGHT_HIGH, Move.FLEX),
+            pool = listOf(
+                Move.HANDS_UP, Move.T_POSE, Move.LEFT_HIGH, Move.RIGHT_HIGH, Move.FLEX,
+                Move.STAR_BURST, Move.ROCKET_LAUNCH, Move.RAINBOW_ARCH, Move.VICTORY_V, Move.SUN_SALUTE,
+                Move.POINT_UP_WIDE, Move.ROOF_RAISER, Move.ROBOT_90_L, Move.ROBOT_90_R, Move.ALIEN_ANTENNA,
+                Move.EAGLE_SOAR, Move.PENGUIN_WADDLE, Move.SUPERHERO_LAND, Move.CAT_PAWS, Move.GOAL_CHEER,
+                Move.DISCO_RIGHT, Move.DISCO_LEFT, Move.BALLET_CROWN, Move.CONDUCTOR_HIGH, Move.CHOO_CHOO,
+            ),
             matchThreshold = 0.55f, holdTarget = 0.42f,
         )
         Difficulty.ALL_STAR -> Tuning(
@@ -725,6 +851,23 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
                 } else 0f
                 val armsLowWide = ramp(-lx, 0.35f, 0.7f) * ramp(rx, 0.35f, 0.7f) * ramp(-ly, 0.05f, 0.4f) * ramp(-ry, 0.05f, 0.4f)
                 maxOf(dropScore, armsLowWide * 0.85f)
+            }
+            else -> {
+                val dl = hypot(lx - move.lwX, ly - move.lwY)
+                val dr = hypot(rx - move.rwX, ry - move.rwY)
+                val sl = (1f - dl / 0.68f).coerceIn(0f, 1f)
+                val sr = (1f - dr / 0.68f).coerceIn(0f, 1f)
+                val armScore = minOf(sl, sr) * 0.62f + (sl + sr) * 0.19f
+                if (move.duck >= 0.15f) {
+                    val pose = frame.input.pose
+                    val dropScore = if (pose != null && !standShoulderY.isNaN() && pose.visible(Joint.LEFT_SHOULDER) && pose.visible(Joint.RIGHT_SHOULDER)) {
+                        val sy = (pose.y(Joint.LEFT_SHOULDER) + pose.y(Joint.RIGHT_SHOULDER)) * 0.5f
+                        ramp((standShoulderY - sy) / standTorso, 0.08f, 0.24f)
+                    } else 0f
+                    armScore * 0.65f + dropScore * 0.35f
+                } else {
+                    armScore
+                }
             }
         }
     }

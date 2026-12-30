@@ -101,6 +101,19 @@ class DanceAndExitTest {
         assertEquals(0, game.score)
     }
 
+    @Test fun all108DanceMovesAreUncrossedUniqueAndMatchable() {
+        val moves = DanceGame.Move.entries
+        assertTrue("expected at least 100 dance moves, got ${moves.size}", moves.size >= 100)
+        assertEquals("labels must be unique", moves.size, moves.map { it.label }.toSet().size)
+        for (m in moves) {
+            assertTrue("${m.name} cue must not be blank", m.cue.isNotBlank())
+            assertTrue("${m.name} left elbow must stay on screen-left", m.leX < 0f)
+            assertTrue("${m.name} left wrist must stay uncrossed", m.lwX <= -0.10f)
+            assertTrue("${m.name} right elbow must stay on screen-right", m.reX > 0f)
+            assertTrue("${m.name} right wrist must stay uncrossed", m.rwX >= 0.10f)
+        }
+    }
+
     // --- Music synthesis & engine pause ---------------------------------------------------------
 
     @Test fun danceAudioNotesAndDrumsRenderCleanly() {

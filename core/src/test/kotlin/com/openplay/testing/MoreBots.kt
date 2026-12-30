@@ -93,6 +93,12 @@ fun playDance(h: Harness, game: DanceGame) {
                     left = pt(-0.85f, -0.25f, duck)
                     right = pt(0.85f, -0.25f, duck)
                 }
+                else -> {
+                    val m = game.currentMove
+                    duck = if (m.duck >= 0.15f) 0.1f else 0f
+                    left = pt(m.lwX, m.lwY, duck)
+                    right = pt(m.rwX, m.rwY, duck)
+                }
             }
         }
     }
