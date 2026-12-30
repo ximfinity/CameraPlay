@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "High-BPM MiniMax Music 3 soundtrack manifest for OpenPlay (Beat Slasher 3D, Dance Party!, Turbo Kart 3D). Captions follow the 3-section MiniMax Music 3 format: Global Metadata, Vocal/Lead Details, and Arrangement.",
+  "description": "High-BPM MiniMax Music 3 soundtrack manifest for OpenPlay (10 bundled core tracks + 10 kids nursery-rhyme rap/hip-hop/pop dance remixes).",
   "output_dir": "app/src/main/assets/music",
   "tracks": [
     {
@@ -122,6 +122,136 @@
       "seed": 17410,
       "caption": "Global Metadata: Relentless hyper-speed futuristic arcade drum and bass and F-Zero turbo racing soundtrack, 174 BPM, D minor, maximum-velocity exhilarating victory rush, rapid-fire crisp DnB breakbeats, roaring modulated neuro-Reese bass sweeps, scorching bright FM synth lead melodies, sparkling turbo laser arpeggios, huge punchy futuristic racing mix. Vocal Details: Pure instrumental with blistering futuristic synth leads. Arrangement: [Intro] supersonic riser and rapid breakbeat launch, [Verse] hyper-fast futuristic synth melody, [Pre-Chorus] turbo snare roll and sweep, [Chorus] maximum-velocity arcade drum and bass climax, [Bridge] soaring arpeggio boost section, [Outro] unstoppable high-speed turnaround.",
       "lyrics": "[Intro]\n[Instrumental]\n\n[Verse]\n[Instrumental]\n\n[Pre-Chorus]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n(Maximum-velocity 174 BPM futuristic arcade drum and bass anthem)\n\n[Bridge]\n[Instrumental]\n\n[Chorus]\n[Instrumental]\n\n[Outro]\n[Instrumental]"
+    },
+    {
+      "id": "kids_twinkle_trap",
+      "game": "Dance Party!",
+      "title": "Twinkle Trap",
+      "asset": "kids_twinkle_trap.ogg",
+      "bpm": 130,
+      "key": "C major",
+      "duration": 62,
+      "seed": 13011,
+      "bundled": false,
+      "caption": "Global Metadata: Playful kid-friendly bouncy pop-rap and melodic trap remix of Twinkle Twinkle Little Star, 130 BPM, C major, joyful starry dance-party energy, punchy 808 sub-bass bounces, crisp rolling trap hi-hats, snappy claps on beats 2 and 4, sparkling music-box glockenspiel and bright synth-bell hook playing the classic nursery melody, clean radio-ready modern hip-hop pop mix. Vocal Details: Fun upbeat rhythmic kid-friendly rap verses with bright energetic sing-along chorus vocals, playful ad-libs, zero profanity, joyful family vibe. Arrangement: [Intro] sparkling music-box stars and clap countdown, [Verse] bouncy pop-rap groove over 808s, [Chorus] super catchy sing-along Twinkle hook with bright synth bells, [Bridge] playful clap-along drum break, [Chorus] full-energy pop-rap finale, [Outro] clean twinkling bell cadence.",
+      "lyrics": "[Intro]\nYeah! Hands up to the sky! Let's go!\nTwinkle, twinkle \u2014 drop the beat!\n\n[Verse]\nTwinkle, twinkle, little star\nDancing fast right where we are\nUp above the world so high\nLike a diamond in the sky\nBounce to the left, bounce to the right\nShining super loud and bright\n\n[Chorus]\nTwinkle, twinkle, little star\nHow I wonder what you are\nHands up high, jump to the beat\nDiamonds glowing on our feet\n\n[Verse]\nWhen the blazing sun is gone\nWhen he nothing shines upon\nThen you show your little light\nTwinkle, twinkle, all the night\nStep and clap and spin around\nBest dance party in the town\n\n[Bridge]\nClap! Clap! Reach for the stars!\n(Sparkling bell trap breakdown)\n\n[Chorus]\nTwinkle, twinkle, little star\nHow I wonder what you are\nUp above the world so high\nLike a diamond in the sky\n\n[Outro]\nTwinkle, twinkle! Yeah!"
+    },
+    {
+      "id": "kids_wheels_boombap",
+      "game": "Dance Party!",
+      "title": "Wheels On The Beat",
+      "asset": "kids_wheels_boombap.ogg",
+      "bpm": 112,
+      "key": "G major",
+      "duration": 62,
+      "seed": 11212,
+      "bundled": false,
+      "caption": "Global Metadata: Joyful 90s golden-era hip-hop boom-bap party remix of The Wheels on the Bus, 112 BPM, G major, fun sunny neighborhood block-party mood, head-nodding punchy acoustic boom-bap kick and crisp snare, warm funky electric bassline, playful horn-stab samples, bouncy DJ vinyl scratch fills, upbeat piano chops, crisp modern master. Vocal Details: Energetic playful hip-hop MC delivery with lively group call-and-response chorus chants, super catchy and kid-friendly. Arrangement: [Intro] playful bus horn beep and DJ scratch, [Verse] classic boom-bap hip-hop flow, [Chorus] bouncy round-and-round sing-along hook with crowd claps, [Bridge] funky drum break and horn stabs, [Chorus] big joyful hip-hop finale, [Outro] snappy beat scratch resolve.",
+      "lyrics": "[Intro]\nBeep beep! All aboard the groove bus!\nClap your hands! Here we go!\n\n[Verse]\nThe wheels on the bus go round and round\nRound and round, round and round\nThe wheels on the bus go round and round\nAll through the town to the boom-bap sound\nThe wipers on the bus go swish, swish, swish\nSwing your arms like you're making a wish\n\n[Chorus]\nRound and round, bounce up and down\nWheels on the beat all through the town\nClap your hands and stomp your feet\nEverybody riding to the hip-hop beat\n\n[Verse]\nThe horn on the bus goes beep, beep, beep\nBeep, beep, beep \u2014 never falling asleep\nThe doors on the bus go open and shut\nSide to side, show off your strut\nThe people on the bus go up and down\nBiggest dance crew all around\n\n[Bridge]\nBeep! Beep! Swish! Swish! Freeze!\n(Funky boom-bap drum and horn break)\n\n[Chorus]\nRound and round, bounce up and down\nWheels on the beat all through the town\nAll through the town!\n\n[Outro]\nBeep beep! Yeah!"
+    },
+    {
+      "id": "kids_humpty_westcoast",
+      "game": "Dance Party!",
+      "title": "Humpty Bounce",
+      "asset": "kids_humpty_westcoast.ogg",
+      "bpm": 106,
+      "key": "F major",
+      "duration": 60,
+      "seed": 10613,
+      "bundled": false,
+      "caption": "Global Metadata: Funky sunny West-Coast hip-hop G-funk bounce remix of Humpty Dumpty, 106 BPM, F major, playful swaggering comedy dance mood, rubbery funky synth bassline, classic whistling high-pitched melodic synth lead, crisp bouncy hip-hop drums with snappy claps, warm Rhodes electric piano chords, bright sunny palm-tree groove, clean polished mix. Vocal Details: Smooth playful rhythmic kid-friendly rap vocals with big fun group chant hook and happy bouncy harmonies. Arrangement: [Intro] signature whistling G-funk synth lead and bounce clap, [Verse] groovy funky hip-hop verses, [Chorus] catchy Humpty Dumpty bounce hook, [Bridge] funky synth whistle solo and handclaps, [Chorus] big sing-along West-Coast finale, [Outro] rubbery bass bounce.",
+      "lyrics": "[Intro]\nUh-huh! Get ready to bounce!\nCheck it out, check it out!\n\n[Verse]\nHumpty Dumpty sat on a wall\nFeeling the rhythm, standing tall\nHumpty Dumpty had a great fall\nLanded on his feet and danced for all\nDid a little spin, did a little slide\nPut a big smile on every side\n\n[Chorus]\nHumpty Dumpty, bounce on the beat\nWiggle your knees and shuffle your feet\nAll the king's horses and all the king's men\nSaid do that dance right over again\n\n[Verse]\nPut him back together with a groove so tight\nDancing in the sunshine left to right\nJump up high and wave hello\nHumpty got the funkiest flow\n\n[Bridge]\nSlide left! Slide right! Now pop back up!\n(Funky whistling synth solo)\n\n[Chorus]\nHumpty Dumpty, bounce on the beat\nWiggle your knees and shuffle your feet\nAll the king's horses and all the king's men\nSaid do that dance right over again\n\n[Outro]\nBounce! Bounce! Humpty!"
+    },
+    {
+      "id": "kids_mcdonald_pop",
+      "game": "Dance Party!",
+      "title": "Old Mac Pop",
+      "asset": "kids_mcdonald_pop.ogg",
+      "bpm": 126,
+      "key": "D major",
+      "duration": 64,
+      "seed": 12614,
+      "bundled": false,
+      "caption": "Global Metadata: Super catchy upbeat bubblegum dance-pop remix of Old MacDonald Had a Farm, 126 BPM, D major, ecstatic joyful kids festival mood, punchy four-on-the-floor dance kick, bouncy bright synth bass, cheerful banjo-pluck and sparkling supersaw pop chords, crisp stereo handclaps, fun playful barnyard synth accents, polished radio-pop mix. Vocal Details: Bright joyful pop vocals with mega-catchy E-I-E-I-O sing-along gang chorus, high-energy playful family delivery. Arrangement: [Intro] cheerful clap beat and E-I-E-I-O chant, [Verse] bouncy bubblegum pop groove, [Chorus] explosive E-I-E-I-O dance-pop hook, [Bridge] playful barnyard clap-and-stomp breakdown, [Chorus] confetti-cannon pop climax, [Outro] upbeat clap finish.",
+      "lyrics": "[Intro]\nE-I-E-I-O! Let's dance on the farm!\nOne, two, three, go!\n\n[Verse]\nOld MacDonald had a farm, E-I-E-I-O\nAnd on that farm he had a cow, E-I-E-I-O\nWith a moo-moo here and a moo-moo there\nEverybody dancing everywhere\n\n[Chorus]\nE-I-E-I-O, jump to the beat\nE-I-E-I-O, stomp both feet\nSpin around fast, wave hands up high\nFarmyard party reaching for the sky\n\n[Verse]\nOld MacDonald had a duck, E-I-E-I-O\nWith a quack-quack here and a quack-quack there\nOld MacDonald had a pig, E-I-E-I-O\nWith an oink-oink here, now watch us go\n\n[Bridge]\nMoo-moo! Quack-quack! Oink-oink! Dance!\n(Bright bouncy banjo-synth pop break)\n\n[Chorus]\nE-I-E-I-O, jump to the beat\nE-I-E-I-O, stomp both feet\nE-I-E-I-O!\n\n[Outro]\nYeah! E-I-E-I-O!"
+    },
+    {
+      "id": "kids_spider_hiphop",
+      "game": "Dance Party!",
+      "title": "Itsy Bitsy Flow",
+      "asset": "kids_spider_hiphop.ogg",
+      "bpm": 118,
+      "key": "A major",
+      "duration": 60,
+      "seed": 11815,
+      "bundled": false,
+      "caption": "Global Metadata: Playful modern pop-rap and electro-hop remix of Itsy Bitsy Spider, 118 BPM, A major, cheerful unstoppable upbeat mood, crisp snappy hip-hop beat with bouncy electro bass, sparkling staccato synth plucks mimicking climbing spider steps, bright clap layers, subtle playful water-drop percussive effects, super clean pop-rap production. Vocal Details: Fun nimble kid-friendly rap flow with catchy upbeat melodic chorus and cheerful harmonies. Arrangement: [Intro] rising twinkle synth steps and finger snaps, [Verse] bouncy electro-hop rap groove, [Chorus] sunny Itsy Bitsy climb-up hook, [Bridge] dramatic raindrop pause into sunshine drop, [Chorus] joyful high-energy dance reprise, [Outro] climbing synth resolve.",
+      "lyrics": "[Intro]\nClimb it up! Climb it up!\nHere comes the sunshine beat!\n\n[Verse]\nThe itsy bitsy spider climbed up the water spout\nBouncing on the rhythm, never sitting out\nDown came the rain and washed the spider out\nSplash to the left, splash to the right, give a happy shout\n\n[Chorus]\nClimb up high, don't ever stop\nItsy bitsy dancing to the very top\nOut came the sun and dried up all the rain\nAnd the itsy bitsy spider climbed right up again\n\n[Verse]\nLittle steps fast, hands climbing to the sky\nWiggle your fingers, watch the raindrops fly\nSmile real big, bring the sunny glow\nEvery single beat got that spider flow\n\n[Bridge]\nDrip drop, rain stops \u2014 sun comes out!\n(Sunny electro-hop synth drop)\n\n[Chorus]\nClimb up high, don't ever stop\nOut came the sun and dried up all the rain\nAnd the itsy bitsy spider climbed right up again\n\n[Outro]\nRight back to the top!"
+    },
+    {
+      "id": "kids_baa_disco",
+      "game": "Dance Party!",
+      "title": "Baa Baa Disco",
+      "asset": "kids_baa_disco.ogg",
+      "bpm": 124,
+      "key": "E minor",
+      "duration": 62,
+      "seed": 12416,
+      "bundled": false,
+      "caption": "Global Metadata: Funky shimmering nu-disco pop dancefloor remix of Baa Baa Black Sheep, 124 BPM, E minor, joyful sparkly roller-rink party mood, groovy slap-and-octave disco bassline, funky wah-guitar chords, bright disco strings and electric piano stabs, crisp four-on-the-floor kick with stereo handclaps on 2 and 4, polished radio-ready pop mix. Vocal Details: Bright joyful disco-pop vocals with fun call-and-response chants and upbeat group harmonies, kid-friendly fun. Arrangement: [Intro] funky bassline and mirror-ball claps, [Verse] groovy guitar and bouncy nursery melody, [Chorus] dazzling Baa Baa Disco hook, [Bridge] funky bass and string breakdown, [Chorus] sparkly dancefloor finale, [Outro] snappy disco clap turnaround.",
+      "lyrics": "[Intro]\nMirror ball spinning! One, two, three!\nYes sir, yes sir, dance with me!\n\n[Verse]\nBaa, baa, black sheep, have you any wool?\nYes sir, yes sir, three bags full\nOne for the master, one for the dame\nOne for the little kid dancing the game\n\n[Chorus]\nYes sir, yes sir, three bags full\nDisco floor shining, feeling so cool\nClap your hands high, spin side to side\nBaa baa disco, ride the groove ride\n\n[Verse]\nBaa, baa, black sheep, ready for the show\nPut your sparkle shoes on, watch the disco glow\nOne bag of rhythm, one bag of fun\nOne bag of sunshine for everyone\n\n[Bridge]\nYes sir! Yes sir! Groove it out!\n(Funky slap bass and disco strings solo)\n\n[Chorus]\nYes sir, yes sir, three bags full\nDisco floor shining, feeling so cool\nBaa baa disco, ride the groove ride\n\n[Outro]\nThree bags full of groove!"
+    },
+    {
+      "id": "kids_hickory_house",
+      "game": "Dance Party!",
+      "title": "Hickory House",
+      "asset": "kids_hickory_house.ogg",
+      "bpm": 122,
+      "key": "G major",
+      "duration": 60,
+      "seed": 12217,
+      "bundled": false,
+      "caption": "Global Metadata: Bouncy sunny tropical house and modern dance-pop remix of Hickory Dickory Dock, 122 BPM, G major, cheerful playful party vibe, crisp four-on-the-floor house kick, bright ticking-clock woodblock percussion, warm marimba and steel-drum chord melody, smooth bouncy bass, uplifting piano stabs, sparkling clean modern pop master. Vocal Details: Bright cheerful pop vocals with rhythmic tick-tock hooks and joyful sing-along chorus, family-friendly. Arrangement: [Intro] playful clock tick-tock and marimba riff, [Verse] bouncy tropical house groove, [Chorus] super catchy Hickory Dickory drop, [Bridge] playful clock chime countdown break, [Chorus] sunny dance-pop climax, [Outro] clean tick-tock resolve.",
+      "lyrics": "[Intro]\nTick, tock! Tick, tock!\nTime to dance!\n\n[Verse]\nHickory dickory dock\nThe mouse ran up the clock\nThe clock struck one, the dance begun\nHickory dickory dock\n\n[Chorus]\nTick tock, jump up high\nSwing your arms from side to side\nHickory dickory, don't you stop\nDance around the party clock\n\n[Verse]\nThe clock struck two, the beat came through\nSpin around and tie your shoe\nThe clock struck three, look at me\nDancing happy, wild, and free\n\n[Bridge]\nOne! Two! Three! Four!\n(Playful clock-chime tropical house drop)\n\n[Chorus]\nTick tock, jump up high\nSwing your arms from side to side\nHickory dickory dock\nThe mouse ran down the clock\n\n[Outro]\nTick, tock! Freeze!"
+    },
+    {
+      "id": "kids_row_afrobeats",
+      "game": "Dance Party!",
+      "title": "Row Row Bounce",
+      "asset": "kids_row_afrobeats.ogg",
+      "bpm": 114,
+      "key": "C major",
+      "duration": 62,
+      "seed": 11418,
+      "bundled": false,
+      "caption": "Global Metadata: Sunny joyful Afrobeats and tropical reggae-pop remix of Row Row Row Your Boat, 114 BPM, C major, warm bright beach-party groove, infectious syncopated Afrobeats shaker and rimshot percussion, warm melodic log-drum bass, breezy clean electric guitar skanks, sparkling marimba counter-melody, feel-good polished summer pop mix. Vocal Details: Warm joyful upbeat pop vocals with smooth island groove and cheerful sing-along chorus harmonies, kid-friendly. Arrangement: [Intro] sunny shakers and guitar skank, [Verse] groovy Afrobeats rhythm with nursery rhyme melody, [Chorus] joyful merrily-merrily bounce hook, [Bridge] playful percussion and log-drum dance break, [Chorus] full sunny island-pop finale, [Outro] breezy groove fade.",
+      "lyrics": "[Intro]\nRow, row, catch that sunny groove!\nMove your shoulders, feel the move!\n\n[Verse]\nRow, row, row your boat\nGently down the stream\nMerrily, merrily, merrily, merrily\nLife is but a dream\nRock to the left, rock to the right\nSunny water sparkling bright\n\n[Chorus]\nRow, row, bounce on the beat\nIsland rhythm in your feet\nMerrily, merrily, smile real wide\nRide that happy summer tide\n\n[Verse]\nRow, row, row your boat\nHear the dolphins cheer\nEverybody jump and wave\nBest dance crew is here\n\n[Bridge]\nPaddle left! Paddle right! Merrily!\n(Joyful Afrobeats shaker and log-drum break)\n\n[Chorus]\nRow, row, bounce on the beat\nMerrily, merrily, merrily, merrily\nLife is but a dream\n\n[Outro]\nMerrily! Merrily! Yeah!"
+    },
+    {
+      "id": "kids_jack_funk",
+      "game": "Dance Party!",
+      "title": "Jack & Jill Funk",
+      "asset": "kids_jack_funk.ogg",
+      "bpm": 120,
+      "key": "B minor",
+      "duration": 60,
+      "seed": 12019,
+      "bundled": false,
+      "caption": "Global Metadata: Upbeat retro 80s electro-funk and synth-pop dance remix of Jack and Jill, 120 BPM, B minor, fun energetic arcade block-party mood, snappy punchy gated-reverb snare, bouncy slap synth bass, gleaming brassy FM synth chords, funky clean rhythm guitar chops, playful vocoder harmony accents, crisp vibrant dance-pop master. Vocal Details: Bright upbeat playful pop vocals with energetic rhythmic phrasing and catchy funky chorus hook, kid-friendly. Arrangement: [Intro] snappy electro-funk synth riff and drum fill, [Verse] bouncy groove telling the hill story, [Chorus] catchy tumbling-down funk hook, [Bridge] funky synth-brass dance break, [Chorus] bright high-energy retro-pop climax, [Outro] snappy funk cadence.",
+      "lyrics": "[Intro]\nUp the hill! Let's go!\nJack and Jill got that funky flow!\n\n[Verse]\nJack and Jill went up the hill\nTo fetch a pail of water\nGrooving all the way back up\nMaking the whole town louder\n\n[Chorus]\nJack fell down and broke his crown\nBut he bounced right back up to the funky sound\nJill came tumbling right on cue\nDancing down the hill in her bright red shoes\n\n[Verse]\nSpin it up high, take a giant leap\nFunky bassline moving super deep\nShake out your shoulders, clap on four\nJack and Jill running to the dance floor\n\n[Bridge]\nClap! Clap! Up the hill! Slide down!\n(Retro 80s electro-funk synth solo)\n\n[Chorus]\nJack fell down and broke his crown\nBounced right back up to the funky sound\nJill came tumbling right on cue\nDancing down the hill in her bright red shoes\n\n[Outro]\nKeep it funky, Jack and Jill!"
+    },
+    {
+      "id": "kids_lamb_club",
+      "game": "Dance Party!",
+      "title": "Mary's Dance Jam",
+      "asset": "kids_lamb_club.ogg",
+      "bpm": 132,
+      "key": "F major",
+      "duration": 62,
+      "seed": 13220,
+      "bundled": false,
+      "caption": "Global Metadata: High-energy K-pop dance-pop and bubblegum electro-bounce remix of Mary Had a Little Lamb, 132 BPM, F major, ultra-joyful confetti stadium dance-party mood, bouncy syncopated pop bass, sparkling bright bell-synth melody playing the classic nursery hook, punchy horn-synth stabs, crisp four-on-the-floor dance drums with snare rolls, dazzling polished chart-pop mix. Vocal Details: Bright super-energetic upbeat pop vocals with fun rhythmic chants and sparkling harmonies, completely kid-friendly. Arrangement: [Intro] sparkling bell-synth Mary melody and upbeat chant, [Verse] bouncy pop dance groove, [Chorus] explosive stadium dance-pop drop, [Bridge] clap-and-jump dance break, [Chorus] joyful high-BPM pop climax, [Outro] snappy sparkling finish.",
+      "lyrics": "[Intro]\nMary! Little lamb! Let's jump!\nThree, two, one \u2014 hit the beat!\n\n[Verse]\nMary had a little lamb\nLittle lamb, little lamb\nMary had a little lamb\nIts fleece was white as snow\nAnd everywhere that Mary went\nThat little lamb was sure to dance\n\n[Chorus]\nJump, jump, fleece as white as snow\nEverywhere we dance, watch the spotlight glow\nIt followed her to school one day\nAnd turned the classroom into play\n\n[Verse]\nIt made the children laugh and sing\nHands up high, let the speakers ring\nStep to the left, spin to the right\nBest dance party in the morning light\n\n[Bridge]\nLaugh! Sing! Jump! Spin!\n(Sparkling K-pop bell and brass dance break)\n\n[Chorus]\nJump, jump, fleece as white as snow\nEverywhere we dance, watch the spotlight glow\nMary had a little lamb\nDancing everywhere she goes\n\n[Outro]\nWhite as snow! Yeah!"
     }
   ]
 }
