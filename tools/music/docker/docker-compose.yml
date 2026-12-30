@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.comfyui
+      args:
+        BASE_IMAGE: ${COMFY_BASE_IMAGE:-pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime}
     container_name: openplay-comfyui
     restart: unless-stopped
     ports:
@@ -24,7 +26,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 18
-      start_period: 20s
+      start_period: 40s
 
   comfy-mcp:
     build:

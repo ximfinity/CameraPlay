@@ -1,4 +1,5 @@
-FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+ARG BASE_IMAGE=pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime
+FROM ${BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
@@ -18,9 +19,15 @@ WORKDIR /opt
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git /opt/ComfyUI
 
 WORKDIR /opt/ComfyUI
+# Preserve the base image's CUDA-matched torch/torchvision/torchaudio versions
+# while installing ComfyUI requirements (requires PyTorch >= 2.7 for comfy-kitchen).
 RUN pip install --upgrade pip \
- && pip install -r requirements.txt \
- && pip install "huggingface_hub[cli]" torchaudio
+ && python -c "import importlib.metadata as m; installed = {d.metadata['Name'].lower() for d in m.distributions() if d.metadata.get('Name')}; pkgs = [f'{p}=={m.version(p)}' for p in ('torch','torchvision','torchaudio') if p in installed]; open('/tmp/torch-constraints.txt','w').write('\n'.join(pkgs)+'\n'); print('Pinned base packages:', pkgs)" \
+ && CUDA_TAG=$(python -c "import torch; v=torch.version.cuda or ''; print('cu'+v.replace('.','') if v else 'cpu')") \
+ && pip install --extra-index-url "https://download.pytorch.org/whl/${CUDA_TAG}" -c /tmp/torch-constraints.txt -r requirements.txt \
+ && pip install "huggingface_hub[cli]" \
+ && rm -f /tmp/torch-constraints.txt \
+ && python -c "import torch, torchaudio, comfy_kitchen; print('Verified ComfyUI deps:', torch.__version__, 'torchaudio:', torchaudio.__version__, 'cuda:', torch.version.cuda)"
 
 EXPOSE 8188
 
