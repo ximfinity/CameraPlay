@@ -138,7 +138,7 @@ filter). The pitcher mixes four named pitches:
 | All-Star | 8–10 | adds curveballs, 3 in 4 are strikes | timing (±0.2 s) **and** bat height |
 | Pro | 11–12+ | all four pitches, more balls to lay off | tighter timing (±0.14 s) and height, no ring, quicker fielders |
 
-### 6. Dance Party! (4 Music Modes + Live Beat & Tempo DJ Gauges)
+### 6. Dance Party! (14 Music Modes + Live Beat & Tempo DJ Gauges)
 
 A cartoon dance coach grooves on a neon concert stage — complete with twin spinning mirror disco
 balls, 6 sweeping volumetric spotlights, thumping speaker towers, a 24-band reactive LED equalizer
@@ -152,8 +152,12 @@ live sweeping needle**, a **pulsing Beat Core + 4 glowing measure pads (1–4)**
 audio spectrum VU meter**:
 
 - **Nu-Disco Pop (128 BPM)**, **K-Pop Bounce (134 BPM)**, and **Electro Party (144 BPM — Eurodance)**
-  — 3 bundled stereo studio OGG soundtracks driving the neon stage lights, equalizer wall, and DJ
-  console in exact BPM lockstep.
+  — 3 bundled full-length stereo studio OGG soundtracks driving the neon stage lights, equalizer
+  wall, and DJ console in exact BPM lockstep.
+- **10 Kids Nursery-Rhyme Dance Remixes (106–132 BPM)** — *Twinkle Trap*, *Wheels On The Beat*,
+  *Humpty Bounce*, *Old Mac Pop*, *Itsy Bitsy Flow*, *Baa Baa Disco*, *Hickory House*,
+  *Row Row Bounce*, *Jack & Jill Funk*, and *Mary's Dance Jam* — browseable hands-free with `<` / `>`
+  arrows right on the TV start screen or in Settings.
 - **My Music (Spotify / YouTube Music / Local MP3)** — Play any song from **Spotify, YouTube Music,
   Apple Music**, or a local MP3/M4A file in Settings. With optional microphone permission, the
   on-device **real-time Beat & Tempo Tracker** listens to the room audio (`AudioRecord` 4-band

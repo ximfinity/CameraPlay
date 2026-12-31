@@ -44,7 +44,7 @@ services:
       COMFY_MCP_ALLOW_REMOTE_BIND: "1"
       COMFYUI_URL: "http://comfyui:8188"
     ports:
-      - "8765:8765"
+      - "${COMFY_MCP_HOST_PORT:-8766}:8765"
     volumes:
       - ./data/output:/opt/ComfyUI/output
 

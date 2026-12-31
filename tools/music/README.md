@@ -4,17 +4,17 @@ Generate or regenerate all **10 high-BPM stereo `.ogg` tracks** for **Beat Slash
 
 ## Turnkey Docker Setup (From Scratch)
 
-Everything needed to run **ComfyUI (NVIDIA GPU) + MiniMax Music 3 + Streamable HTTP MCP (`:8765/mcp`)** in Docker is ready in [`tools/music/docker/`](docker/):
+Everything needed to run **ComfyUI (NVIDIA GPU) + MiniMax Music 3 + Streamable HTTP MCP (`:8766/mcp` by default; override with `COMFY_MCP_HOST_PORT`)** in Docker is ready in [`tools/music/docker/`](docker/):
 
 ```bash
-# 1. Start ComfyUI (:8188) + Streamable HTTP MCP (:8765/mcp)
+# 1. Start ComfyUI (:8188) + Streamable HTTP MCP (:8766/mcp)
 docker compose -f tools/music/docker/docker-compose.yml up -d --build
 
 # 2. Download MiniMax Music 3 weights (use `fp16` on 24+ GB GPUs; default `int8` fits 12-16 GB VRAM)
 ./tools/music/docker/download_models.sh          # or: ./tools/music/docker/download_models.sh fp16
 
 # 3. Verify MCP is reachable
-python3 tools/music/generate_comfy_minimax.py --mcp-url http://127.0.0.1:8765/mcp --inspect
+python3 tools/music/generate_comfy_minimax.py --mcp-url http://127.0.0.1:8766/mcp --inspect
 
 # Optional: expose a temporary HTTPS URL via Cloudflare Quick Tunnel
 docker compose -f tools/music/docker/docker-compose.yml --profile tunnel up -d
@@ -24,7 +24,7 @@ docker logs openplay-mcp-tunnel
 ## Prerequisites (on your local PC)
 
 1. **ComfyUI** running locally with your **MiniMax Music 3** model installed (default port `8188`, or `8000` for ComfyUI Desktop).
-2. Your local **ComfyUI MCP server** running over Streamable HTTP / SSE (default `http://127.0.0.1:8765/mcp` with `comfy-mcp` — optional, as the script falls back automatically to ComfyUI REST if MCP is off).
+2. Your local **ComfyUI MCP server** running over Streamable HTTP / SSE (default `http://127.0.0.1:8766/mcp` with `comfy-mcp` — optional, as the script falls back automatically to ComfyUI REST if MCP is off or exposes path-only workflow tools).
 3. **Python 3.9+** (zero `pip install` needed — uses Python standard library only) and **`ffmpeg`** on your `PATH` (for `-13 LUFS` loudness normalization + 44.1 kHz stereo OGG Vorbis encoding).
 
 ## Quick Start
@@ -32,7 +32,7 @@ docker logs openplay-mcp-tunnel
 ### 1. Inspect your local MCP server tools
 ```bash
 python3 tools/music/generate_comfy_minimax.py \
-  --mcp-url http://127.0.0.1:8765/mcp \
+  --mcp-url http://127.0.0.1:8766/mcp \
   --inspect
 ```
 This prints every tool exposed by your local MCP server and shows which tool + parameters will be auto-selected.
@@ -40,7 +40,7 @@ This prints every tool exposed by your local MCP server and shows which tool + p
 ### 2. Generate all 10 MiniMax tracks & replace `app/src/main/assets/music/*.ogg`
 ```bash
 python3 tools/music/generate_comfy_minimax.py \
-  --mcp-url http://127.0.0.1:8765/mcp \
+  --mcp-url http://127.0.0.1:8766/mcp \
   --comfy-url http://127.0.0.1:8188
 ```
 Then rebuild the APK:

@@ -150,7 +150,7 @@ class ThreeDGamesTest {
             com.openplay.games.dance.DanceGame.Song.entries.mapNotNullTo(this) { it.assetPath }
             TurboKartGame.Circuit.entries.mapTo(this) { it.musicAsset }
         }
-        assertEquals("expected 10 bundled high-BPM tracks", 10, assetPaths.size)
+        assertEquals("expected 20 bundled studio tracks", 20, assetPaths.size)
         val assetsRoot = java.io.File("../app/src/main/assets")
         for (rel in assetPaths) {
             val f = java.io.File(assetsRoot, rel)
@@ -177,5 +177,38 @@ class ThreeDGamesTest {
             h.engine.goHome()
             assertTrue("$gameId should stop bundled track on Home exit", events.lastOrNull()?.second == false)
         }
+
+        // Verify Dance Party! hands-free start-screen paging reaches kids nursery-rhyme tracks and triggers their OGG.
+        val dh = Harness(Difficulty.ROOKIE, gameId = "dance")
+        val danceEvents = ArrayList<Pair<String?, Boolean>>()
+        dh.settings.hasBundledMusic = true
+        dh.settings.onMusicTrack = { path, playing -> danceEvents += path to playing }
+        val dance = dh.engine.game as com.openplay.games.dance.DanceGame
+        assertEquals(4, dance.modePageCount)
+        assertEquals(0, dance.currentModePage)
+        dh.explorer.script = { handsDown() }
+        dh.runSeconds(0.8f)
+
+        val nextBox = dance.modePageNextBox()
+        dh.engine.touches.onDown((nextBox[0] + nextBox[2]) / 2f, (nextBox[1] + nextBox[3]) / 2f)
+        dh.engine.touches.onUp()
+        dh.engine.touches.onTap()
+        dh.step(3)
+        assertEquals(1, dance.currentModePage)
+
+        // Tap slot 0 on page 2 -> Twinkle Trap!
+        val firstKidsBox = dance.modeBox(0)
+        dh.engine.touches.onDown((firstKidsBox[0] + firstKidsBox[2]) / 2f, (firstKidsBox[1] + firstKidsBox[3]) / 2f)
+        dh.engine.touches.onUp()
+        dh.engine.touches.onTap()
+        dh.step(3)
+        assertEquals(com.openplay.games.dance.DanceGame.Song.KIDS_TWINKLE, dance.song)
+
+        dh.explorer.script = { handsUp() }
+        dh.runUntil(10f) { dance.phase == CameraGame.Phase.PLAYING }
+        assertTrue(
+            "Dance Party kids track should trigger music/kids_twinkle_trap.ogg",
+            danceEvents.any { it.first == "music/kids_twinkle_trap.ogg" && it.second },
+        )
     }
 }

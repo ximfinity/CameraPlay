@@ -184,6 +184,26 @@ class McpHttpClient:
             raise McpError(f"MCP tool '{name}' returned error: {res.get('content')}")
         return res if isinstance(res, dict) else {"content": [{"type": "text", "text": str(res)}]}
 
+    def close(self) -> None:
+        """Closes stateful Streamable HTTP sessions cleanly (important for single-session servers like comfy-mcp)."""
+        if not self.session_id:
+            return
+        hdrs = {
+            "MCP-Protocol-Version": "2025-03-26",
+            "Mcp-Session-Id": self.session_id,
+        }
+        hdrs.update(self.extra_headers)
+        req = urllib.request.Request(self.url, headers=hdrs, method="DELETE")
+        try:
+            with urllib.request.urlopen(req, timeout=5.0):
+                pass
+        except urllib.error.HTTPError as exc:
+            exc.close()
+        except Exception:
+            pass
+        finally:
+            self.session_id = None
+
 
 # ---------------------------------------------------------------------------
 # Direct ComfyUI REST Client (Fallback / Standalone Mode)
@@ -375,20 +395,39 @@ def select_mcp_tool(tools: list[dict[str, Any]], explicit_name: str | None) -> t
         names = [t.get("name", "?") for t in tools]
         raise McpError(f"Requested --mcp-tool '{explicit_name}' not found. Available: {names}")
 
-    # Priority 1: dedicated MiniMax / music / audio tool
+    readonly_prefixes = ("list_", "get_", "search_", "check_", "validate_", "fetch_", "preview_", "describe_")
+
+    # Priority 1: dedicated MiniMax / music / audio generation tool
     for keyword in ("minimax", "music", "song", "audio"):
         for t in tools:
             name = str(t.get("name", "")).lower()
+            if name.startswith(readonly_prefixes):
+                continue
             desc = str(t.get("description", "")).lower()
             if keyword in name or (keyword == "minimax" and keyword in desc):
                 return t, _classify_tool(t)
 
-    # Priority 2: workflow execution tool (run_workflow / execute_workflow / queue_prompt)
+    # Priority 2: inline workflow execution tool (run_workflow / execute_workflow / queue_prompt)
+    path_only_workflow_tools: list[str] = []
     for keyword in ("run_workflow", "execute_workflow", "queue_prompt", "workflow"):
         for t in tools:
             name = str(t.get("name", "")).lower()
+            if name.startswith(readonly_prefixes):
+                continue
             if keyword in name and "list" not in name and "get" not in name and "search" not in name:
-                return t, "workflow"
+                props = {k.lower() for k in ((t.get("inputSchema") or {}).get("properties") or {})}
+                if props & {"workflow", "workflow_json", "prompt", "graph", "comfy_workflow"} or not props:
+                    return t, "workflow"
+                if "workflow_path" in props:
+                    tname = str(t.get("name", "?"))
+                    if tname not in path_only_workflow_tools:
+                        path_only_workflow_tools.append(tname)
+
+    if path_only_workflow_tools:
+        raise McpError(
+            f"MCP workflow tool(s) {path_only_workflow_tools} require a server-side 'workflow_path' "
+            "instead of inline workflow JSON; use --mode comfy (or --mode auto fallback) against ComfyUI REST."
+        )
 
     names = [t.get("name", "?") for t in tools]
     raise McpError(
@@ -581,7 +620,7 @@ def convert_to_ogg(src: Path, dst: Path, normalize: bool = True) -> None:
         cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(src)]
         if normalize:
             cmd += ["-af", "loudnorm=I=-13:TP=-1.0:LRA=9"]
-        cmd += ["-ar", "44100", "-ac", "2", "-c:a", "libvorbis", "-q:a", "5", str(tmp_out)]
+        cmd += ["-ar", "44100", "-ac", "2", "-c:a", "libvorbis", "-q:a", "5", "-f", "ogg", str(tmp_out)]
         subprocess.run(cmd, check=True)
         _verify_ogg(tmp_out)
         tmp_out.replace(dst)
@@ -603,6 +642,27 @@ def convert_to_ogg(src: Path, dst: Path, normalize: bool = True) -> None:
         f"Cannot convert {src.name} to .ogg: neither `ffmpeg` nor `libsndfile` was found. "
         "Install ffmpeg (https://ffmpeg.org) and re-run."
     )
+
+
+def probe_duration(path: Path) -> float | None:
+    """Returns audio duration in seconds via ffprobe, or None if ffprobe is unavailable."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        out = subprocess.check_output(
+            [
+                ffprobe, "-hide_banner", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            text=True,
+            timeout=15,
+        ).strip()
+        return float(out)
+    except Exception:
+        return None
 
 
 def _verify_ogg(path: Path) -> None:
@@ -711,7 +771,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--mcp-url",
-        default=os.environ.get("COMFY_MCP_URL", "http://127.0.0.1:8080/mcp"),
+        default=os.environ.get("COMFY_MCP_URL", "http://127.0.0.1:8766/mcp"),
         help="Local ComfyUI Streamable HTTP / SSE MCP endpoint URL (env: COMFY_MCP_URL).",
     )
     ap.add_argument(
@@ -739,6 +799,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-raw", type=Path, default=None, help="Optional directory to keep raw MiniMax WAV outputs.")
     ap.add_argument("--extra-arg", action="append", default=[], help="Extra key=value arg for MCP tool calls (repeatable).")
     ap.add_argument("--timeout", type=float, default=900.0, help="Per-track generation timeout in seconds (default: 900).")
+    ap.add_argument("--min-duration", type=float, default=0.0, help="Retry with a new seed if generated audio is shorter than this many seconds (0 disables).")
+    ap.add_argument("--require-natural-end", action="store_true", help="Retry with a new seed if audio hits the track's max_duration ceiling instead of ending naturally.")
+    ap.add_argument("--max-retries", type=int, default=3, help="Max attempts per track when --min-duration or --require-natural-end triggers (default: 3).")
     ap.add_argument("--inspect", action="store_true", help="Connect to MCP server, list tools & schemas, and exit.")
     ap.add_argument("--dry-run", action="store_true", help="Print resolved track prompts/workflows without calling any server.")
     args = ap.parse_args(argv)
@@ -772,73 +835,103 @@ def main(argv: list[str] | None = None) -> int:
     selected_tool: dict[str, Any] | None = None
     tool_mode = "direct"
 
-    if args.mode in ("auto", "mcp"):
-        try:
-            mcp = McpHttpClient(args.mcp_url, headers=mcp_headers, timeout=args.timeout)
-            info = mcp.initialize()
-            tools = mcp.list_tools()
-            server_name = ((info.get("serverInfo") or {}).get("name")) or args.mcp_url
-            print(f"[MCP] Connected to {server_name} ({len(tools)} tools)")
-            if args.inspect:
-                for t in tools:
-                    props = list(((t.get("inputSchema") or {}).get("properties") or {}).keys())
-                    print(f"  - {t.get('name')}: {t.get('description', '').strip()[:90]}")
-                    if props:
-                        print(f"      params: {', '.join(props)}")
-                try:
-                    best, bmode = select_mcp_tool(tools, args.mcp_tool)
-                    print(f"\n[MCP] Auto-selected tool: {best.get('name')} (mode={bmode})")
-                except McpError as exc:
-                    print(f"\n[MCP] {exc}")
-                return 0
-            selected_tool, tool_mode = select_mcp_tool(tools, args.mcp_tool)
-            print(f"[MCP] Using tool '{selected_tool['name']}' (mode={tool_mode})")
-        except McpError as exc:
-            if args.mode == "mcp" or args.inspect:
-                print(f"ERROR: {exc}", file=sys.stderr)
-                return 1
-            print(f"[MCP] Unavailable ({exc}); falling back to direct ComfyUI REST at {args.comfy_url}")
-            mcp = None
+    try:
+        if args.mode in ("auto", "mcp"):
+            try:
+                mcp = McpHttpClient(args.mcp_url, headers=mcp_headers, timeout=args.timeout)
+                info = mcp.initialize()
+                tools = mcp.list_tools()
+                server_name = ((info.get("serverInfo") or {}).get("name")) or args.mcp_url
+                print(f"[MCP] Connected to {server_name} ({len(tools)} tools)")
+                if args.inspect:
+                    for t in tools:
+                        props = list(((t.get("inputSchema") or {}).get("properties") or {}).keys())
+                        print(f"  - {t.get('name')}: {t.get('description', '').strip()[:90]}")
+                        if props:
+                            print(f"      params: {', '.join(props)}")
+                    try:
+                        best, bmode = select_mcp_tool(tools, args.mcp_tool)
+                        print(f"\n[MCP] Auto-selected tool: {best.get('name')} (mode={bmode})")
+                    except McpError as exc:
+                        print(f"\n[MCP] {exc}")
+                    return 0
+                selected_tool, tool_mode = select_mcp_tool(tools, args.mcp_tool)
+                print(f"[MCP] Using tool '{selected_tool['name']}' (mode={tool_mode})")
+            except McpError as exc:
+                if mcp is not None:
+                    mcp.close()
+                    mcp = None
+                if args.mode == "mcp" or args.inspect:
+                    print(f"ERROR: {exc}", file=sys.stderr)
+                    return 1
+                print(f"[MCP] Unavailable ({exc}); falling back to direct ComfyUI REST at {args.comfy_url}")
 
-    if mcp is None:
-        if not comfy.is_reachable():
-            print(
-                f"ERROR: Neither MCP ({args.mcp_url}) nor ComfyUI REST ({args.comfy_url}) is reachable.\n"
-                "Start your local ComfyUI + MiniMax MCP server and re-run.",
-                file=sys.stderr,
-            )
-            return 1
-        print(f"[ComfyUI] Connected directly to {args.comfy_url}")
-
-    if args.keep_raw:
-        args.keep_raw.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory(prefix="openplay_music_") as tmp_str:
-        tmp_dir = Path(tmp_str)
-        for idx, track in enumerate(tracks, 1):
-            tid = track["id"]
-            print(f"\n[{idx}/{len(tracks)}] Generating {track['title']} ({track['game']}, {track['bpm']} BPM) ...")
-            t0 = time.time()
-            if mcp is not None and selected_tool is not None:
-                tool_args = build_mcp_arguments(
-                    selected_tool, tool_mode, track, workflow_template, args.instrumental, extra_args
+        if mcp is None:
+            if not comfy.is_reachable():
+                print(
+                    f"ERROR: Neither MCP ({args.mcp_url}) nor ComfyUI REST ({args.comfy_url}) is reachable.\n"
+                    "Start your local ComfyUI + MiniMax MCP server and re-run.",
+                    file=sys.stderr,
                 )
-                result = mcp.call_tool(selected_tool["name"], tool_args)
-                raw_audio = extract_audio_from_mcp_result(result, tmp_dir, tid, comfy)
-            else:
-                wf = prepare_workflow(workflow_template, track, args.instrumental)
-                raw_audio = comfy.queue_and_fetch_audio(wf, tmp_dir)
+                return 1
+            print(f"[ComfyUI] Connected directly to {args.comfy_url}")
 
-            if args.keep_raw:
-                shutil.copy2(raw_audio, args.keep_raw / f"{tid}{raw_audio.suffix}")
+        if args.keep_raw:
+            args.keep_raw.mkdir(parents=True, exist_ok=True)
 
-            dest_ogg = args.output_dir / track["asset"]
-            convert_to_ogg(raw_audio, dest_ogg, normalize=not args.no_normalize)
-            kb = dest_ogg.stat().st_size // 1024
-            print(f"  [OK] Saved {dest_ogg.relative_to(REPO_ROOT) if dest_ogg.is_relative_to(REPO_ROOT) else dest_ogg} ({kb} KB, {time.time() - t0:.1f}s)")
+        with tempfile.TemporaryDirectory(prefix="openplay_music_") as tmp_str:
+            tmp_dir = Path(tmp_str)
+            for idx, track in enumerate(tracks, 1):
+                tid = track["id"]
+                max_dur = float(track.get("duration", 60))
+                max_attempts = max(1, args.max_retries) if (args.min_duration > 0 or args.require_natural_end) else 1
+                raw_audio: Path | None = None
+                actual_dur: float | None = None
+                t0 = time.time()
+                for attempt in range(1, max_attempts + 1):
+                    attempt_track = dict(track)
+                    if attempt > 1:
+                        attempt_track["seed"] = int(track.get("seed", 42)) + (attempt - 1) * 1009
+                    suffix = f" (attempt {attempt}/{max_attempts}, seed={attempt_track['seed']})" if max_attempts > 1 else ""
+                    print(f"\n[{idx}/{len(tracks)}] Generating {track['title']} ({track['game']}, {track['bpm']} BPM){suffix} ...")
+                    if mcp is not None and selected_tool is not None:
+                        tool_args = build_mcp_arguments(
+                            selected_tool, tool_mode, attempt_track, workflow_template, args.instrumental, extra_args
+                        )
+                        result = mcp.call_tool(selected_tool["name"], tool_args)
+                        raw_audio = extract_audio_from_mcp_result(result, tmp_dir, tid, comfy)
+                    else:
+                        wf = prepare_workflow(workflow_template, attempt_track, args.instrumental)
+                        raw_audio = comfy.queue_and_fetch_audio(wf, tmp_dir)
 
-    print("\nAll requested MiniMax tracks generated! Rebuild the APK with: ./gradlew assembleDebug")
-    return 0
+                    actual_dur = probe_duration(raw_audio)
+                    too_short = args.min_duration > 0 and actual_dur is not None and actual_dur < args.min_duration
+                    hit_ceiling = args.require_natural_end and actual_dur is not None and actual_dur >= (max_dur - 0.5)
+                    if (too_short or hit_ceiling) and attempt < max_attempts:
+                        reason = (
+                            f"too short ({actual_dur:.1f}s < {args.min_duration:.0f}s)"
+                            if too_short
+                            else f"hit max_duration ceiling ({actual_dur:.1f}s / {max_dur:.0f}s)"
+                        )
+                        print(f"  [RETRY] {tid} {reason}; retrying with a new seed ...")
+                        continue
+                    break
+
+                assert raw_audio is not None
+                if args.keep_raw:
+                    shutil.copy2(raw_audio, args.keep_raw / f"{tid}{raw_audio.suffix}")
+
+                dest_ogg = args.output_dir / track["asset"]
+                convert_to_ogg(raw_audio, dest_ogg, normalize=not args.no_normalize)
+                kb = dest_ogg.stat().st_size // 1024
+                dur_str = f", {actual_dur:.1f}s audio" if actual_dur is not None else ""
+                print(f"  [OK] Saved {dest_ogg.relative_to(REPO_ROOT) if dest_ogg.is_relative_to(REPO_ROOT) else dest_ogg} ({kb} KB{dur_str}, {time.time() - t0:.1f}s)")
+
+        print("\nAll requested MiniMax tracks generated! Rebuild the APK with: ./gradlew assembleDebug")
+        return 0
+    finally:
+        if mcp is not None:
+            mcp.close()
 
 
 if __name__ == "__main__":

@@ -29,12 +29,22 @@ import kotlin.math.sin
 class DanceGame(settings: GameSettings, scores: ScoreStore) :
     CameraGame("dance", "Dance Party!", settings, scores) {
 
-    /** Selectable songs and My Music mode shown on Dance Party!'s start screen. */
+    /** Selectable songs (3 party hits + My Music + 10 kids nursery-rhyme remixes) on Dance Party!'s start screen & Settings. */
     enum class Song(val id: String, val label: String, val bpm: Float, val assetPath: String?) {
         DISCO("disco", "Nu-Disco Pop", 128f, "music/dance_disco.ogg"),
         FUNKY("funky", "K-Pop Bounce", 134f, "music/dance_funky.ogg"),
         ELECTRO("electro", "Electro Party", 144f, "music/dance_electro.ogg"),
         CUSTOM("custom", "My Music", 116f, null),
+        KIDS_TWINKLE("kids_twinkle_trap", "Twinkle Trap", 130f, "music/kids_twinkle_trap.ogg"),
+        KIDS_WHEELS("kids_wheels_boombap", "Wheels On The Beat", 112f, "music/kids_wheels_boombap.ogg"),
+        KIDS_HUMPTY("kids_humpty_westcoast", "Humpty Bounce", 106f, "music/kids_humpty_westcoast.ogg"),
+        KIDS_MCDONALD("kids_mcdonald_pop", "Old Mac Pop", 126f, "music/kids_mcdonald_pop.ogg"),
+        KIDS_SPIDER("kids_spider_hiphop", "Itsy Bitsy Flow", 118f, "music/kids_spider_hiphop.ogg"),
+        KIDS_BAA("kids_baa_disco", "Baa Baa Disco", 124f, "music/kids_baa_disco.ogg"),
+        KIDS_HICKORY("kids_hickory_house", "Hickory House", 122f, "music/kids_hickory_house.ogg"),
+        KIDS_ROW("kids_row_afrobeats", "Row Row Bounce", 114f, "music/kids_row_afrobeats.ogg"),
+        KIDS_JACK("kids_jack_funk", "Jack & Jill Funk", 120f, "music/kids_jack_funk.ogg"),
+        KIDS_LAMB("kids_lamb_club", "Mary's Dance Jam", 132f, "music/kids_lamb_club.ogg"),
     }
 
     val song: Song
@@ -647,7 +657,7 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
         }
 
         when (activeSong) {
-            Song.DISCO -> {
+            Song.DISCO, Song.KIDS_BAA, Song.KIDS_HICKORY, Song.KIDS_ROW -> {
                 if (inBar == 0 || inBar == 4 || (chorus && inBar == 6)) {
                     snd.play(Sfx.KICK, 0.65f, 0f)
                     eqBands[0] = 1f
@@ -677,7 +687,7 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
                     eqBands[3] = maxOf(eqBands[3], if (chorus) 0.9f else 0.6f)
                 }
             }
-            Song.FUNKY -> {
+            Song.FUNKY, Song.KIDS_TWINKLE, Song.KIDS_WHEELS, Song.KIDS_HUMPTY, Song.KIDS_SPIDER, Song.KIDS_JACK -> {
                 if (inBar == 0 || inBar == 3 || inBar == 4 || (chorus && inBar == 7)) {
                     snd.play(Sfx.KICK, 0.68f, 0f)
                     eqBands[0] = 1f
@@ -706,7 +716,7 @@ class DanceGame(settings: GameSettings, scores: ScoreStore) :
                     eqBands[3] = maxOf(eqBands[3], 0.85f)
                 }
             }
-            Song.ELECTRO -> {
+            Song.ELECTRO, Song.KIDS_MCDONALD, Song.KIDS_LAMB -> {
                 if (inBar % 2 == 0) {
                     snd.play(Sfx.KICK, 0.65f, 0f)
                     eqBands[0] = 1f

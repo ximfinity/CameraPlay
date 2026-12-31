@@ -89,7 +89,11 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     private val homeButton = HoverButton()
     private val diffButtons = List(Difficulty.entries.size) { HoverButton(PILL_HOLD) }
     private val modeButtons = List(MAX_START_MODES) { HoverButton(PILL_HOLD) }
+    private val modePrevButton = HoverButton(PILL_HOLD)
+    private val modeNextButton = HoverButton(PILL_HOLD)
     private val optionButtons = List(MAX_START_MODES) { HoverButton(PILL_HOLD) }
+    private var modePage = 0
+    private var lastSyncedModeId = ""
 
     private class Banner(val text: String, val sub: String, val r: Float, val g: Float, val b: Float, val seconds: Float, var age: Float = 0f)
     private var banner: Banner? = null
@@ -358,16 +362,69 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         return floatArrayOf(x0, cy - hh, x0 + w, cy + hh)
     }
 
-    /** Screen box (x0, y0, x1, y1) of mode pill [i] on the attract screen. */
-    fun modeBox(i: Int): FloatArray {
-        val n = startModes.size.coerceIn(1, MAX_START_MODES)
-        val gap = 0.024f
-        val w = minOf(0.32f, (aspect - 0.14f - gap * (n - 1)) / n)
-        val total = n * w + (n - 1) * gap
-        val x0 = aspect / 2f - total / 2f + i * (w + gap)
+    private val modesPaged: Boolean
+        get() = startModes.size > MAX_START_MODES
+
+    /** Number of start-screen mode pages (1 unless [startModes] has more than [MAX_START_MODES] entries). */
+    val modePageCount: Int
+        get() = if (modesPaged) (startModes.size + MODE_PAGE_SIZE - 1) / MODE_PAGE_SIZE else 1
+
+    /** Current zero-based page of [startModes] shown on the attract screen. */
+    val currentModePage: Int
+        get() = modePage.coerceIn(0, modePageCount - 1)
+
+    /** The slice of [startModes] currently visible on the attract screen. */
+    fun visibleStartModes(): List<ModeOption> {
+        if (!modesPaged) return startModes.take(MAX_START_MODES)
+        val p = currentModePage
+        val from = p * MODE_PAGE_SIZE
+        return startModes.subList(from, minOf(from + MODE_PAGE_SIZE, startModes.size))
+    }
+
+    private fun syncModePageToSelection() {
+        val cur = selectedModeId
+        if (cur != lastSyncedModeId) {
+            lastSyncedModeId = cur
+            if (modesPaged) {
+                val idx = startModes.indexOfFirst { it.id == cur }
+                if (idx >= 0) modePage = idx / MODE_PAGE_SIZE
+            }
+        }
+    }
+
+    private fun modeRowLayout(): FloatArray {
+        val visible = visibleStartModes()
+        val n = visible.size.coerceIn(1, MAX_START_MODES)
+        val gap = if (modesPaged) 0.02f else 0.024f
+        val arrowW = if (modesPaged) 0.088f else 0f
+        val sideReserve = if (modesPaged) 2f * (arrowW + gap) + 0.10f else 0.14f
+        val w = minOf(0.32f, (aspect - sideReserve - gap * (n - 1)) / n)
+        val pillsTotal = n * w + (n - 1) * gap
+        val startX = aspect / 2f - pillsTotal / 2f
         val cy = if (offersDifficulty) MODE_Y else DIFF_Y
         val hh = (if (offersDifficulty) MODE_H else DIFF_H) / 2f
-        return floatArrayOf(x0, cy - hh, x0 + w, cy + hh)
+        return floatArrayOf(startX, w, gap, cy, hh, pillsTotal, arrowW)
+    }
+
+    /** Screen box (x0, y0, x1, y1) of mode pill [i] on the current attract-screen page. */
+    fun modeBox(i: Int): FloatArray {
+        val l = modeRowLayout()
+        val x0 = l[0] + i * (l[1] + l[2])
+        return floatArrayOf(x0, l[3] - l[4], x0 + l[1], l[3] + l[4])
+    }
+
+    /** Screen box (x0, y0, x1, y1) of the previous-page arrow when [startModes] is paged. */
+    fun modePagePrevBox(): FloatArray {
+        val l = modeRowLayout()
+        val x1 = l[0] - l[2]
+        return floatArrayOf(x1 - l[6], l[3] - l[4], x1, l[3] + l[4])
+    }
+
+    /** Screen box (x0, y0, x1, y1) of the next-page arrow when [startModes] is paged. */
+    fun modePageNextBox(): FloatArray {
+        val l = modeRowLayout()
+        val x0 = l[0] + l[5] + l[2]
+        return floatArrayOf(x0, l[3] - l[4], x0 + l[6], l[3] + l[4])
     }
 
     /** Screen box (x0, y0, x1, y1) of secondary option pill [i] (shown on Row 2 when [offersDifficulty] is false). */
@@ -455,7 +512,8 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
                     if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, diffButtons[i].progress)
                 }
             }
-            val modes = startModes.take(MAX_START_MODES)
+            syncModePageToSelection()
+            val modes = visibleStartModes()
             val currentMode = selectedModeId
             modes.forEachIndexed { i, m ->
                 val b = modeBox(i)
@@ -467,12 +525,36 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
                 if (modeButtons[i].update(inside && !isSelected, tapped, dt)) {
                     if (!isSelected) {
                         settings.of(id).mode = m.id
+                        lastSyncedModeId = m.id
                         settings.onGameChanged?.invoke(id)
                         syncDifficulty()
                         frame.sound.play(Sfx.CLICK, 0.8f)
                     }
                 }
                 if (inside && !isSelected) cursorProgress = maxOf(cursorProgress, modeButtons[i].progress)
+            }
+            if (modesPaged) {
+                val pb = modePagePrevBox()
+                val pIn = allowHover && cursorIn(pb[0], pb[1], pb[2], pb[3])
+                val pTap = tappedIn(pb[0], pb[1], pb[2], pb[3])
+                if (pTap) pillConsumedTap = true
+                if (pIn) hoveringPill = true
+                if (modePrevButton.update(pIn, pTap, dt)) {
+                    modePage = (currentModePage - 1 + modePageCount) % modePageCount
+                    frame.sound.play(Sfx.CLICK, 0.8f)
+                }
+                if (pIn) cursorProgress = maxOf(cursorProgress, modePrevButton.progress)
+
+                val nb = modePageNextBox()
+                val nIn = allowHover && cursorIn(nb[0], nb[1], nb[2], nb[3])
+                val nTap = tappedIn(nb[0], nb[1], nb[2], nb[3])
+                if (nTap) pillConsumedTap = true
+                if (nIn) hoveringPill = true
+                if (modeNextButton.update(nIn, nTap, dt)) {
+                    modePage = (currentModePage + 1) % modePageCount
+                    frame.sound.play(Sfx.CLICK, 0.8f)
+                }
+                if (nIn) cursorProgress = maxOf(cursorProgress, modeNextButton.progress)
             }
             if (!offersDifficulty && startOptions.isNotEmpty()) {
                 val opts = startOptions.take(MAX_START_MODES)
@@ -720,12 +802,13 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
             }
         }
 
-        // Mode / Category / Music selector pills.
-        val modes = startModes.take(MAX_START_MODES)
+        // Mode / Category / Music selector pills (with hands-free < / > paging when > MAX_START_MODES).
+        syncModePageToSelection()
+        val modes = visibleStartModes()
         val hasModes = modes.isNotEmpty()
         if (hasModes) {
             val curMode = selectedModeId
-            val fontH = if (modes.size >= 5) 0.026f else 0.029f
+            val baseFontH = if (modes.size >= 5) 0.026f else 0.029f
             modes.forEachIndexed { i, m ->
                 val b = modeBox(i)
                 val px = (b[0] + b[2]) / 2f
@@ -736,8 +819,25 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
                 val prog = modeButtons[i].progress
                 val (r, g, bl) = if (selected) Triple(0.45f, 0.25f, 0.72f) else Triple(0.08f, 0.1f, 0.2f)
                 panel(px, py, pw, ph, 0.02f, r, g, bl, if (selected || prog > 0f) 0.92f else 0.72f, rim = if (selected) 1f else 0.5f)
-                label(m.label, px, py, fontH, if (selected) 1f else 0.85f, if (selected) 0.96f else 0.88f, 1f)
+                val wAt1 = labelWidth(m.label, 1f).coerceAtLeast(0.01f)
+                val fitH = minOf(baseFontH, (pw - 0.032f) / wAt1)
+                label(m.label, px, py, fitH, if (selected) 1f else 0.85f, if (selected) 0.96f else 0.88f, 1f)
                 if (prog > 0f) capsule(b[0] + 0.02f, b[1] + 0.007f, b[0] + 0.02f + (pw - 0.04f) * prog, b[1] + 0.007f, 0.005f, 0.7f, 0.55f, 1f)
+            }
+            if (modesPaged) {
+                for ((b, btn, glyph) in listOf(
+                    Triple(modePagePrevBox(), modePrevButton, "<"),
+                    Triple(modePageNextBox(), modeNextButton, ">"),
+                )) {
+                    val px = (b[0] + b[2]) / 2f
+                    val py = (b[1] + b[3]) / 2f
+                    val pw = b[2] - b[0]
+                    val ph = b[3] - b[1]
+                    val prog = btn.progress
+                    panel(px, py, pw, ph, 0.02f, 0.14f, 0.16f, 0.34f, if (prog > 0f) 0.94f else 0.8f, rim = 0.75f)
+                    label(glyph, px, py, 0.034f, 0.92f, 0.95f, 1f)
+                    if (prog > 0f) capsule(b[0] + 0.014f, b[1] + 0.007f, b[0] + 0.014f + (pw - 0.028f) * prog, b[1] + 0.007f, 0.005f, 0.7f, 0.55f, 1f)
+                }
             }
         }
 
@@ -819,6 +919,7 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
         /** Hold hand over a difficulty or mode pill for this long to switch it. */
         const val PILL_HOLD = 0.75f
         const val MAX_START_MODES = 5
+        const val MODE_PAGE_SIZE = 4
         const val DIFF_Y = 0.788f
         const val DIFF_H = 0.064f
         const val MODE_Y = 0.706f
