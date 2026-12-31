@@ -129,8 +129,15 @@ abstract class CameraGame(id: String, title: String, settings: GameSettings, pri
     /** Text in the top-right corner while playing, e.g. "Pitch 3 of 10". */
     protected open fun statusText(): String = ""
 
+    /** Optional bundled instrumental background music asset path played automatically while [Phase.PLAYING]. */
+    open val backgroundMusicAsset: String? = null
+
     /** Called whenever the game transitions between ATTRACT, COUNTDOWN, PLAYING, and OVER. */
-    protected open fun onPhaseChanged(phase: Phase) {}
+    protected open fun onPhaseChanged(phase: Phase) {
+        val asset = backgroundMusicAsset ?: return
+        val playing = phase == Phase.PLAYING
+        settings.onMusicTrack?.invoke(if (playing) asset else null, playing)
+    }
 
     /** Ends the round now. */
     protected fun endRound(message: String) {

@@ -73,6 +73,7 @@ class BaseballGame(settings: GameSettings, scores: ScoreStore) :
             "Stand 2-3 m back, sideways with your right shoulder to the TV,\nboth hands up by your back shoulder."
         }
     override val ambience = Ambience.BALLPARK
+    override val backgroundMusicAsset = "music/baseball_pop.ogg"
     override val tagline = "Swing to hit home runs"
     override val offersTwoPlayers = true
     override val offersHandedness = true

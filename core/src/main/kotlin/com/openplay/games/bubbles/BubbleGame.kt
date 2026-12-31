@@ -45,6 +45,7 @@ class BubbleGame(settings: GameSettings, scores: ScoreStore) :
     override fun scoreKey(): String = if (mode == Mode.RUSH_60) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith space to stretch both arms wide and overhead."
     override val tagline = "Pop bubbles with your hands"
+    override val backgroundMusicAsset = "music/bubbles_pop.ogg"
 
     enum class Kind(val points: Int) { PLAIN(10), RAINBOW(30), STAR(100) }
 

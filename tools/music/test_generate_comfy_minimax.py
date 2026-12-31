@@ -107,6 +107,7 @@ class ComfyMinimaxGeneratorTest(unittest.TestCase):
             self.assertIn("Global Metadata:", t["caption"])
             self.assertIn("Pure instrumental", t["caption"])
             self.assertIn("[Instrumental]", t["lyrics"])
+            self.assertTrue((gen.DEFAULT_OUTPUT_DIR / t["asset"]).exists())
 
     def test_raw_exported_workflow_autopatch_without_placeholders(self):
         raw_exported = {

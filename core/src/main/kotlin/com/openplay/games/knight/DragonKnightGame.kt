@@ -89,6 +89,7 @@ class DragonKnightGame(settings: GameSettings, scores: ScoreStore) :
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nright hand ready to swing sword, left hand ready to raise shield!"
     override val tagline = "3D sword & shield vs dragon"
     override val ambience = Ambience.JUNGLE
+    override val backgroundMusicAsset = "music/knight_pop.ogg"
 
     // Exposed state for HUD & tests.
     val threats = ArrayList<Threat>()

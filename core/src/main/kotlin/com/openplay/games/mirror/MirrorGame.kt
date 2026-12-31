@@ -135,6 +135,7 @@ class MirrorGame(settings: GameSettings, scores: ScoreStore) :
     override val howToPlay: String get() = "${category.desc}\nPick a category & auto-cycle style above, or switch live anytime!"
     override val bestPosition = "Stand 1.5-2.5 m back, facing the TV,\nwith your face and arms clearly in view!"
     override val tagline = "Funny lenses & scans"
+    override val backgroundMusicAsset = "music/mirror_pop.ogg"
 
     // Hand cursor stays live during play so players can pick tricks hands-free; hide redundant corner preview while live.
     override val showCursor: Boolean get() = true

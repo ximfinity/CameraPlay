@@ -46,6 +46,7 @@ class FruitGame(settings: GameSettings, scores: ScoreStore) :
     override fun scoreKey(): String = if (mode == Mode.CLASSIC) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith elbows free and plenty of room to swipe fast."
     override val tagline = "Chop flying fruit with fast hands"
+    override val backgroundMusicAsset = "music/fruit_pop.ogg"
 
     /** [art] names the sprite (`art/<art>.png`, and `<art>_half.png` for a cut half). */
     enum class Kind(val shade: Int, val points: Int, val radius: Float, val flesh: FloatArray, val art: String) {

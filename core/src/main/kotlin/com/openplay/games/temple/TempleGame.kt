@@ -63,6 +63,7 @@ class TempleGame(settings: GameSettings, scores: ScoreStore) :
     override fun scoreKey(): String = if (mode == Mode.FULL) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV, with room\nto step left or right, reach high, and duck down."
     override val tagline = "Paddle, climb, dodge, build the idol"
+    override val backgroundMusicAsset = "music/temple_pop.ogg"
     override val ambience = Ambience.JUNGLE
 
     enum class Stage(val title: String, val tip: String) {

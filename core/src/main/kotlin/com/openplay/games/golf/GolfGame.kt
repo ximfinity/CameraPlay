@@ -48,6 +48,7 @@ class GolfGame(settings: GameSettings, scores: ScoreStore) :
     override fun scoreKey(): String = if (mode == Mode.STANDARD) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith both hands clasped together low in front of your knees."
     override val tagline = "Putt with a pretend club"
+    override val backgroundMusicAsset = "music/golf_pop.ogg"
 
     /** A wall inside the course: a box from (x0, y0) to (x1, y1) in course units (0..1 each way). */
     class Wall(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val movesX: Float = 0f)

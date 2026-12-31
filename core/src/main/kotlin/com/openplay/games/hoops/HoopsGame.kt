@@ -45,6 +45,7 @@ class HoopsGame(settings: GameSettings, scores: ScoreStore) :
     override fun scoreKey(): String = if (mode == Mode.ARCADE) id else "${id}_${mode.id}"
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nholding both hands together at your chest."
     override val tagline = "Shoot hoops with both hands"
+    override val backgroundMusicAsset = "music/hoops_pop.ogg"
 
     enum class Result { SWISH, IN, RIM_OUT, SHORT, LONG, WIDE }
 

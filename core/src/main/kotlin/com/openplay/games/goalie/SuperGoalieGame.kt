@@ -82,6 +82,7 @@ class SuperGoalieGame(settings: GameSettings, scores: ScoreStore) :
     override val bestPosition = "Stand centered 2-3 m back, facing the TV,\nwith room to step wide, reach overhead, and dive low!"
     override val tagline = "3D stadium goalie saves"
     override val ambience = Ambience.BALLPARK
+    override val backgroundMusicAsset = "music/goalie_pop.ogg"
 
     // Exposed state for HUD & tests.
     var kickState = KickState.WINDUP

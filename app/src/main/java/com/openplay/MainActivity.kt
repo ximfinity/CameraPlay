@@ -554,7 +554,8 @@ class MainActivity : AppCompatActivity() {
                 val mp = MediaPlayer()
                 mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 mp.isLooping = true
-                mp.setVolume(0.76f, 0.76f)
+                val vol = if (path.endsWith("_pop.ogg")) 0.45f else 0.76f
+                mp.setVolume(vol, vol)
                 mp.prepare()
                 mp.start()
                 assetPlayer = mp

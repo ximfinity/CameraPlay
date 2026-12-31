@@ -145,12 +145,14 @@ class ThreeDGamesTest {
     }
 
     @Test fun bundledHighBpmSoundtrackAssetsAndHooksAreValid() {
+        val home = Harness(gameId = null)
         val assetPaths = buildList {
             BeatSlasherGame.Track.entries.mapNotNullTo(this) { it.assetPath }
             com.openplay.games.dance.DanceGame.Song.entries.mapNotNullTo(this) { it.assetPath }
             TurboKartGame.Circuit.entries.mapTo(this) { it.musicAsset }
+            home.engine.games.mapNotNullTo(this) { it.backgroundMusicAsset }
         }
-        assertEquals("expected 20 bundled studio tracks", 20, assetPaths.size)
+        assertEquals("expected 29 bundled studio tracks across all 12 games", 29, assetPaths.size)
         val assetsRoot = java.io.File("../app/src/main/assets")
         for (rel in assetPaths) {
             val f = java.io.File(assetsRoot, rel)
@@ -160,11 +162,20 @@ class ThreeDGamesTest {
             assertEquals("OggS", String(hdr))
         }
 
-        // Verify all 3 music games fire onMusicTrack(path, true) on play and (null, false) on exit Home!
+        // Verify all 12 games fire onMusicTrack(path, true) on play and (null, false) on exit Home!
         for ((gameId, expectedAsset) in listOf(
             "saber" to "music/saber_cyber.ogg",
             "dance" to "music/dance_disco.ogg",
             "racer" to "music/racer_coast.ogg",
+            "bubbles" to "music/bubbles_pop.ogg",
+            "fruit" to "music/fruit_pop.ogg",
+            "hoops" to "music/hoops_pop.ogg",
+            "baseball" to "music/baseball_pop.ogg",
+            "golf" to "music/golf_pop.ogg",
+            "temple" to "music/temple_pop.ogg",
+            "mirror" to "music/mirror_pop.ogg",
+            "goalie" to "music/goalie_pop.ogg",
+            "knight" to "music/knight_pop.ogg",
         )) {
             val h = Harness(Difficulty.ROOKIE, gameId = gameId)
             val events = ArrayList<Pair<String?, Boolean>>()
