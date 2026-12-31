@@ -66,34 +66,47 @@ class ComfyMinimaxGeneratorTest(unittest.TestCase):
     def test_manifest_matches_all_10_openplay_assets(self):
         manifest = json.loads(gen.DEFAULT_MANIFEST.read_text(encoding="utf-8"))
         tracks = manifest["tracks"]
-        self.assertEqual(len(tracks), 20)
-        self.assertEqual(len({t["id"] for t in tracks}), 20)
-        self.assertEqual(len({t["asset"] for t in tracks}), 20)
-        self.assertEqual(len({t["seed"] for t in tracks}), 20)
+        self.assertEqual(len(tracks), 29)
+        self.assertEqual(len({t["id"] for t in tracks}), 29)
+        self.assertEqual(len({t["asset"] for t in tracks}), 29)
+        self.assertEqual(len({t["seed"] for t in tracks}), 29)
 
-        bundled = [t for t in tracks if t.get("bundled", True)]
-        kids = [t for t in tracks if not t.get("bundled", True)]
-        self.assertEqual(len(bundled), 10)
+        core = [t for t in tracks if not t["id"].startswith("kids_") and not t["id"].endswith("_pop")]
+        kids = [t for t in tracks if t["id"].startswith("kids_")]
+        bg_pop = [t for t in tracks if not t["id"].startswith("kids_") and t["id"].endswith("_pop")]
+        self.assertEqual(len(core), 10)
         self.assertEqual(len(kids), 10)
+        self.assertEqual(len(bg_pop), 9)
 
-        expected_bundled = {
+        expected_core = {
             "saber_cyber.ogg", "saber_hyper.ogg", "saber_overdrive.ogg",
             "dance_disco.ogg", "dance_funky.ogg", "dance_electro.ogg",
             "racer_coast.ogg", "racer_canyon.ogg", "racer_tokyo.ogg", "racer_blitz.ogg",
         }
-        self.assertEqual({t["asset"] for t in bundled}, expected_bundled)
-        for t in bundled:
+        self.assertEqual({t["asset"] for t in core}, expected_core)
+        for t in core:
             self.assertGreaterEqual(t["bpm"], 128)
             self.assertIn("Global Metadata:", t["caption"])
             self.assertTrue((gen.DEFAULT_OUTPUT_DIR / t["asset"]).exists())
 
         for t in kids:
             self.assertEqual(t["game"], "Dance Party!")
-            self.assertTrue(t["id"].startswith("kids_"))
             self.assertGreaterEqual(t["bpm"], 100)
             self.assertIn("Global Metadata:", t["caption"])
             self.assertTrue(t["lyrics"].strip())
             self.assertTrue((gen.DEFAULT_OUTPUT_DIR / t["asset"]).exists())
+
+        expected_bg_pop = {
+            "bubbles_pop.ogg", "fruit_pop.ogg", "hoops_pop.ogg",
+            "baseball_pop.ogg", "golf_pop.ogg", "temple_pop.ogg",
+            "mirror_pop.ogg", "goalie_pop.ogg", "knight_pop.ogg",
+        }
+        self.assertEqual({t["asset"] for t in bg_pop}, expected_bg_pop)
+        for t in bg_pop:
+            self.assertGreaterEqual(t["bpm"], 110)
+            self.assertIn("Global Metadata:", t["caption"])
+            self.assertIn("Pure instrumental", t["caption"])
+            self.assertIn("[Instrumental]", t["lyrics"])
 
     def test_raw_exported_workflow_autopatch_without_placeholders(self):
         raw_exported = {
